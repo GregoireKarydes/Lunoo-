@@ -376,12 +376,11 @@ ctx.screens['p-night'] = {
   render() {
     const n = ctx.s.night;
     const modes = [
-      ['off', 'S’éteint', 'Écran noir. Le plus favorable au sommeil.', 'Recommandé', 'good', 0],
-      ['faible', 'Veilleuse très faible', 'Une lueur chaude au minimum, toute la nuit.', 'Pour les peurs du noir', '', 0.35],
-      ['on', 'Reste allumé', 'L’animal endormi reste visible toute la nuit.', 'Déconseillé', 'bad', 0.8],
+      ['off', 'Tout noir', 'Écran noir. Le plus favorable au sommeil.', 'Recommandé', 'good', 0],
+      ['faible', 'À moitié', 'L’animal endormi, à demi-lumière, toute la nuit.', 'Pour les peurs du noir', '', 0.5],
+      ['on', 'Tout allumé', 'L’animal endormi, bien visible toute la nuit.', 'Déconseillé', 'bad', 1],
     ];
-    const tint = { ambre: '#E39A47', rouge: '#D9786E', lune: '#E9C46A' };
-    const desc = { off: 'Écran noir : rien ne brille. Si l’enfant touche l’écran, son animal endormi apparaît 10 secondes.', faible: 'Une lueur chaude et l’animal endormi à peine visible. Pas de texte, rien qui éblouit.', on: 'L’animal endormi, le message « c’est encore l’heure de dormir » et la barre du matin restent visibles.' }[n.mode] || '';
+    const desc = { off: 'Écran noir : rien ne brille. Si l’enfant touche l’écran, son animal endormi apparaît 10 secondes.', faible: 'Seulement l’animal endormi, à moitié lumineux. Pas de texte.', on: 'Seulement l’animal endormi, bien lumineux. Pas de texte.' }[n.mode] || '';
     const body = `
       <div class="night-preview">
         <div class="nm-frame" aria-label="Aperçu de l’écran la nuit"><div class="nm-inner">${ctx.screens.night.render({ phase: 'night', preview: true })}</div></div>
@@ -391,14 +390,10 @@ ctx.screens['p-night'] = {
       </div>
       <div class="grid3" role="radiogroup" aria-label="Mode de nuit">${modes.map(([id, l, d, tag, cls, op]) => `
         <button type="button" role="radio" aria-checked="${n.mode === id}" class="mode-card ${n.mode === id ? 'sel' : ''}" data-act="n-mode" data-v="${id}">
-          <span class="mode-preview"><span style="background:${tint[n.tint]};opacity:${op}"></span></span>
+          <span class="mode-preview"><span style="opacity:${op || 0.08}">${animalSVG(sleepAnimal(ctx.s), { size: 76, asleep: true })}</span></span>
           <strong>${l}</strong><span class="muted">${d}</span><span class="tag ${cls}">${tag}</span>
         </button>`).join('')}</div>
-      ${n.mode !== 'off' ? `<div class="card inline wrap">
-        <div class="field"><span class="label">Intensité</span>${stepper('n-level', n.level + ' %', 'Intensité')}</div>
-        <div class="field"><span class="label">Teinte</span><div class="swatches">${Object.entries({ ambre: 'Ambre', rouge: 'Rouge doux', lune: 'Lune' }).map(([id, l]) => `<button type="button" class="swatch ${n.tint === id ? 'sel' : ''}" aria-pressed="${n.tint === id}" aria-label="${l}" data-act="n-tint" data-v="${id}" style="background:${tint[id]}"></button>`).join('')}</div></div>
-      </div>` : ''}
-      ${n.mode === 'on' ? '<div class="warn-box">Les jeunes enfants sont très sensibles à la lumière du soir, même faible. Si vous laissez l’écran allumé, gardez-le au plus bas, en teinte chaude, tourné vers le mur.</div>' : ''}
+      ${n.mode === 'on' ? '<div class="warn-box">Les jeunes enfants sont très sensibles à la lumière du soir, même faible. Si vous laissez l’écran allumé, baissez la luminosité de la tablette au minimum et tournez-la vers le mur.</div>' : ''}
       <div class="card list">
         ${toggle('night.touchShow', n.touchShow, `Si ${childName()} touche l’écran la nuit`, 'Son compagnon apparaît endormi pendant 10 s : « on reste au lit »')}
         ${toggle('night.fade', n.fade, 'Extinction progressive', 'La lumière baisse doucement pendant les histoires')}

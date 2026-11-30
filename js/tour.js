@@ -80,7 +80,7 @@ const STEPS = [
     art: (st) => (st === 0 ? `<div class="tm-screen" style="background:#1F2250;color:#FBF6EE">
         <div class="tm-row"><div class="tm-animal">${animalSVG(sleepAnimal(ctx.s), { size: 92, asleep: true })}</div>
         <div class="tm-col"><span class="tm-say">C’est l’heure de dormir</span>${hold('night', `<span class="tm-hold">${icon(ICONS.nuit, 16)}<b>Lancer la nuit</b></span>`)}</div></div></div>`
-      : st === 3 ? `<div class="tm-screen" style="background:#000;color:#FBF6EE"><div class="tm-row"><div class="tm-animal dim">${animalSVG(sleepAnimal(ctx.s), { size: 92, asleep: true })}</div><div class="tm-col"><span class="tm-say">Bonne nuit, ${nm()}</span></div></div></div>`
+      : st === 3 ? `<div class="tm-screen" style="background:#000;color:#FBF6EE"><div class="tm-row"><div class="tm-animal dim">${animalSVG(sleepAnimal(ctx.s), { size: 92, asleep: true })}</div></div></div>`
       : `<div class="tm-screen tm-light">
         <b class="tm-h">${st === 1 ? 'Des histoires avant de dormir ?' : `Combien d’histoires pour ${nm()} ?`}</b>
         ${st === 1 ? `<div class="tm-tiles four">${tap('child', `<span class="tm-tile">${icon(ICONS.histoire, 18)}<b>${nm()} choisit</b></span>`)}<span class="tm-tile">${icon(ICONS.list, 18)}<b>Je choisis</b></span><span class="tm-tile">${icon(ICONS.star, 18)}<b>Au hasard</b></span><span class="tm-tile">${icon(ICONS.nuit, 18)}<b>Pas d’histoire</b></span></div>`

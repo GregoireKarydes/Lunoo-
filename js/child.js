@@ -234,8 +234,6 @@ ctx.actions['pick-go'] = () => {
   go('player', { i: 0 });
 };
 
-// La nuit, l'animal est dessiné en tons sourds (rien de clair qui éblouit).
-const NIGHT_COLORS = { body: '#7A4A33', belly: '#8E6E5C' };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ---------- Lecture ----------
@@ -387,25 +385,14 @@ ctx.screens.night = {
           <h1>Le soleil se lève…</h1><p>${cap(ANIMALS[sleepAnimal(ctx.s)].art)} dort encore un peu. Reste au lit, c'est bientôt.</p></div>
       </div>`;
     }
-    // Trois modes bien distincts :
-    // off = écran noir (l'animal n'apparaît que si l'enfant touche l'écran) ;
-    // faible = une lueur chaude et l'animal à peine visible, sans texte ;
-    // on = l'animal, le message et la barre du matin, bien visibles.
+    // Trois modes, et rien d'autre que l'animal endormi (pas de texte, pas de lueur colorée) :
+    // off = tout noir (l'animal n'apparaît que si l'enfant touche l'écran) ; faible = à moitié ; on = tout allumé.
     const mode = n.mode === 'faible' || n.mode === 'on' ? n.mode : 'off';
-    const op = mode === 'off' ? 0 : (mode === 'faible' ? 0.12 + Math.min(n.level, 15) / 60 : 0.5 + Math.min(n.level, 40) / 100);
-    const tint = { ambre: '#E39A47', rouge: '#D9786E', lune: '#E9C46A' }[n.tint] || '#E39A47';
+    const op = mode === 'off' ? 0 : (mode === 'faible' ? 0.5 : 1);
     return `<div class="screen night mode-${mode}" data-act="night-touch" aria-label="Nuit">
-      ${parentCorner('#000', '#3A2A1A', 0.25)}
-      <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op.toFixed(2)}">
-        <div class="night-glow" style="--tint:${tint}"></div>
-        ${animalSVG(sleepAnimal(ctx.s), { colors: NIGHT_COLORS, lid: '#A08A7A', size: 260, asleep: true, cls: 'sleep-breath' })}
-        <p class="night-text">C'est encore l'heure de dormir</p>
-        <p class="night-sub">Chut… ${ANIMALS[sleepAnimal(ctx.s)].art} dort encore. On reste dans son lit.</p>
-        <div class="night-track" aria-label="Le matin arrive bientôt">
-          ${moonSVG(26, '#000', '#6E5646')}
-          <span class="nt-bar"><span style="width:${Math.round(nightProgress() * 100)}%"></span></span>
-          ${icon(ICONS.sun, 28)}
-        </div>
+      ${parentCorner('#000', '#333', 0.25)}
+      <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op}">
+        ${animalSVG(sleepAnimal(ctx.s), { size: 300, asleep: true, cls: 'sleep-breath', label: ANIMALS[sleepAnimal(ctx.s)].label + ' endormi' })}
       </div>
     </div>`;
   },
