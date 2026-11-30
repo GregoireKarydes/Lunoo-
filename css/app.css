@@ -964,3 +964,16 @@ select.input { padding: 0 12px; }
 .home-mail span span { color: var(--ink); font-size: 15px; }
 .rv-progress { width: 100%; height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .rv-progress span { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+
+/* Voix des proches mises en avant */
+.voice-tag.fam { background: #FDE7E3; color: #A23A30; font-size: 15px; }
+.story-card.fam { border-color: #F6C9C3; }
+.story-card.fam.sel { border-color: inherit; }
+.voice-line.fam { color: #F7C9BF; }
+.voice-line.fam strong { color: #FFE3DC; font-weight: 800; }
+.fam-hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 18px 22px; margin-bottom: 16px; border-radius: var(--r); background: #FDE7E3; }
+.fam-hero-txt { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; }
+.fam-hero-txt strong { font-family: var(--display); font-weight: 600; font-size: 22px; color: #A23A30; }
+.fam-hero-txt span { font-size: 15px; color: var(--ink); }
+.fam-hero-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.pstory.fam { box-shadow: inset 0 0 0 3px #F6C9C3; }

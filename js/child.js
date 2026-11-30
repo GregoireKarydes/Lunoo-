@@ -163,7 +163,9 @@ let pickState = { sel: [], tab: 'toutes' };
 ctx.screens.pick = {
   render(p) {
     const max = p.max || 2;
-    const stories = allStories(ctx.s);
+    // Les histoires racontées par un proche passent en premier, partout.
+    const all = allStories(ctx.s);
+    const stories = all.filter((s) => s.recorded).concat(all.filter((s) => !s.recorded));
     const family = stories.filter((s) => s.recorded);
     const tab = pickState.tab;
     let items;
@@ -186,16 +188,16 @@ ctx.screens.pick = {
         <div class="slots" aria-label="${count} sur ${max}">${Array.from({ length: max }, (_, i) => `<span class="${i < count ? 'on' : ''}" style="${i < count ? `background:${pal().body}` : ''}"></span>`).join('')}<strong>${count} sur ${max}</strong></div>
       </div>
       <div class="tabs">
-        ${[['toutes', 'Toutes'], ['courte', moons(1) + ' Petites'], ['moyenne', moons(2) + ' Moyennes'], ['longue', moons(3) + ' Longues'], ...(family.length ? [['famille', 'Voix de la famille']] : [])].map(([id, l]) => `<button type="button" class="tab ${tab === id ? 'sel' : ''}" aria-pressed="${tab === id}" data-act="pick-tab" data-v="${id}">${l}</button>`).join('')}
+        ${[['toutes', 'Toutes'], ...(family.length ? [['famille', icon(ICONS.coeur, 18) + ' Ta famille']] : []), ['courte', moons(1) + ' Petites'], ['moyenne', moons(2) + ' Moyennes'], ['longue', moons(3) + ' Longues']].map(([id, l]) => `<button type="button" class="tab ${tab === id ? 'sel' : ''}" aria-pressed="${tab === id}" data-act="pick-tab" data-v="${id}">${l}</button>`).join('')}
       </div>
       <div class="story-grid">
         ${items.length ? items.map((s) => {
           const idx = sel.indexOf(s.id);
           const a = s.animal || 'hibou';
-          return `<button type="button" class="story-card ${idx >= 0 ? 'sel' : ''}" style="${idx >= 0 ? `border-color:${pal().body}` : ''}" aria-pressed="${idx >= 0}" data-act="pick-story" data-v="${esc(s.id)}" data-max="${max}">
+          return `<button type="button" class="story-card ${idx >= 0 ? 'sel' : ''} ${s.recorded && !s.pl ? 'fam' : ''}" style="${idx >= 0 ? `border-color:${pal().body}` : ''}" aria-pressed="${idx >= 0}" data-act="pick-story" data-v="${esc(s.id)}" data-max="${max}">
             <span class="thumb" style="background:${s.bg}">${animalSVG(a, { size: 116 })}
               ${idx >= 0 ? `<span class="order" style="background:${pal().body}">${isPl ? icon(ICONS.check, 22) : idx + 1}</span>` : ''}
-              ${s.recorded ? `<span class="voice-tag">${icon(ICONS.mic, 14)}${esc(s.voice)}</span>` : ''}
+              ${s.recorded && !s.pl ? `<span class="voice-tag fam">${icon(ICONS.coeur, 16)}${esc(s.voice)}</span>` : ''}
               ${s.minutes ? `<span class="len-tag len-${storyLength(s.minutes).id}" aria-label="Environ ${s.minutes} minutes">${moons(lenLevel(s.minutes))}<b>${s.minutes} min</b></span>` : ''}</span>
             <span class="story-title">${esc(s.title)}</span>
           </button>`;
@@ -250,7 +252,7 @@ ctx.screens.player = {
       <div class="player-info">
         <span class="muted-warm">Histoire ${p.i + 1} sur ${chosen.length}</span>
         <h1>${esc(story.title)}</h1>
-        <span class="voice-line">${icon(ICONS.mic, 22)}Racontée par ${esc(story.voice)}${story.minutes ? ` · environ ${story.minutes} min` : ''}</span>
+        <span class="voice-line ${story.recorded ? 'fam' : ''}">${story.recorded ? `${icon(ICONS.coeur, 24)}Racontée par <strong>${esc(story.voice)}</strong>` : `${icon(ICONS.sound, 22)}Voix Lunoo`}${story.minutes ? ` · environ ${story.minutes} min` : ''}</span>
         <div class="bar"><div class="bar-fill" id="prog"></div></div>
         <div class="player-ctl">
           <button type="button" class="play-btn" data-act="player-toggle" aria-label="Pause" id="play-btn">${icon(ICONS.pause, 46, 'fill="#221A30" stroke="none"')}</button>
@@ -272,9 +274,10 @@ ctx.screens.player = {
     if (!story) { if (ctx.ritual) nextStep(); else go('home'); return; }
     const prog = el.querySelector('#prog');
     let base = 0, span = 1;
+    const by = story.recorded && story.kind !== 'import' ? `, racontée par ${story.voice}` : '';
     const intro = p.i === 0
-      ? `C'est l'histoire de : ${story.title}.`
-      : `Une nouvelle histoire commence ! C'est l'histoire de : ${story.title}.`;
+      ? `C'est l'histoire de : ${story.title}${by}.`
+      : `Une nouvelle histoire commence ! C'est l'histoire de : ${story.title}${by}.`;
     playStory(story, ctx.s, {
       intro,
       onProgress: (f, page, total) => { base = f; span = total ? 1 / total : 0; prog.style.width = (f * 100) + '%'; },

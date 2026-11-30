@@ -61,7 +61,8 @@ js/clock.js       horloge intelligente (créneaux de la journée, déplacement d
 js/reorder.js     glisser-déposer des moments (doigt, souris, clavier)
 js/moment-edit.js personnaliser ou créer un moment
 js/store.js       IndexedDB, réglages, sauvegarde
-js/data.js        animaux, couleurs, moments, histoires
+js/data.js        animaux, couleurs, moments
+js/stories.js     les 16 histoires (univers du pays de Lunoo) et les anciennes histoires
 js/animal.js      dessins SVG
 js/sound.js       sons générés
 js/narrator.js    lecture des histoires
@@ -106,3 +107,10 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 ## Version 1.18
 
 - **Boîte aux lettres des voix** : le lien d'invitation envoie l'histoire du proche directement à la tablette, sans fichier à manipuler. Chiffrement de bout en bout (la clé reste dans le lien, après le #), barre de progression côté proche, écoute et validation par le parent avant que l'enfant l'entende, alerte sur l'accueil parent, « Créer un nouveau lien » pour désactiver l'ancien. Effacement automatique après 14 jours. Le partage de fichier reste en secours.
+
+## Version 1.19
+
+- **16 histoires réécrites** : un univers commun, le pays de Lunoo, et une troupe d'amis qu'on retrouve d'une histoire à l'autre (Hulotte le hibou, Nuage le mouton, Caramel l'ourson, Pompon le lapin…). L'enfant est tutoyé, sans accord masculin ou féminin, chaque histoire a sa ritournelle, ralentit vers la fin (respiration, bâillements) et se termine par la même phrase rituelle. 4 courtes (3 min), 6 moyennes (5 min), 6 longues (8-9 min).
+- **Générique, bruitages et fin musicale** générés par la tablette (hibou, vagues, clochette, train…), désactivables (Histoires › Générique et bruitages).
+- **Voix des proches mises en avant** : en premier dans le choix de l'enfant, cœur et prénom du proche, « racontée par Mamie » annoncé avant l'histoire, encart d'invitation dans l'espace parent.
+- Les voix enregistrées sur les anciens textes restent jouables (« ancienne version »).

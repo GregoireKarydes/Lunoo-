@@ -214,12 +214,28 @@ let storyTab = 'toutes', openPl = null;
 ctx.screens['p-stories'] = {
   render() {
     const s = ctx.s, c = s.child;
-    const stories = allStories(s);
+    const all0 = allStories(s);
+    const stories = all0.filter((x) => x.recorded).concat(all0.filter((x) => !x.recorded)); // voix des proches d'abord
     const items = storyTab === 'famille' ? stories.filter((x) => x.recorded) : (storyTab === 'todo' ? stories.filter((x) => !x.recorded) : stories);
     const pl = s.playlists.find((p) => p.id === openPl) || s.playlists[0] || null;
+    const nFam = stories.filter((x) => x.recorded && x.kind !== 'import').length;
+    const nBuiltin = stories.filter((x) => x.kind === 'builtin').length;
+    const firstTodo = stories.find((x) => x.kind === 'builtin' && !x.recorded);
+    const voices = Array.from(new Set(stories.filter((x) => x.recorded && x.kind !== 'import').map((x) => x.voice)));
+    const hero = `<div class="fam-hero">
+      <div class="fam-hero-txt">
+        <strong>${nFam ? `${nFam} histoire${nFam > 1 ? 's' : ''} racontée${nFam > 1 ? 's' : ''} par la famille` : `Le plus beau, c’est votre voix`}</strong>
+        <span>${nFam ? `${esc(voices.slice(0, 4).join(', '))}${voices.length > 4 ? '…' : ''}. Une voix qu’on aime, c’est le plus doux des rituels du soir.` : `${childName()} adorera entendre papa, maman, mamie ou parrain lui raconter son histoire du soir. Sans voix de la famille, Lunoo lit avec la voix de la tablette.`} Il reste ${nBuiltin - stories.filter((x) => x.kind === 'builtin' && x.recorded).length} histoire${nBuiltin > 1 ? 's' : ''} à enregistrer.</span>
+      </div>
+      <div class="fam-hero-acts">
+        ${firstTodo && window.MediaRecorder ? `<button type="button" class="btn primary" data-go="p-studio" data-p='{"id":"${firstTodo.id}"}'>${icon(ICONS.mic, 20)}Enregistrer ma voix</button>` : ''}
+        <button type="button" class="btn ${firstTodo && window.MediaRecorder ? 'ghost' : 'primary'}" data-go="p-voix">${icon(ICONS.famille, 20)}Inviter un proche</button>
+      </div>
+    </div>`;
     if (pl) openPl = pl.id;
     const body = `<div class="split">
       <div class="col grow">
+        ${hero}
         <div class="toolbar">
           ${chips('st-tab', [['toutes', `Toutes (${stories.length})`], ['famille', `Voix de la famille (${stories.filter((x) => x.recorded).length})`], ['todo', `À enregistrer (${stories.filter((x) => !x.recorded).length})`]], storyTab)}
           <span class="grow"></span>
@@ -227,12 +243,12 @@ ctx.screens['p-stories'] = {
           <input type="file" id="import-audio" accept="audio/*" hidden>
         </div>
         <div class="pstory-grid">${items.map((st) => `
-          <div class="pstory">
+          <div class="pstory ${st.recorded && st.kind !== 'import' ? 'fam' : ''}">
             <div class="thumb sm" style="background:${st.bg}">${animalSVG(st.animal || 'hibou', { size: 80 })}</div>
             <span class="story-title sm">${esc(st.title)}</span>
             ${st.minutes ? `<span class="muted small">${storyLength(st.minutes).label} · environ ${st.minutes} min${st.amb ? ' · ambiance ' + (SOUNDS[st.amb] ? SOUNDS[st.amb].label.toLowerCase() : 'forêt') : ''}</span>` : ''}
             <div class="pstory-foot">
-              ${st.recorded || st.kind === 'import' ? `<span class="tag fam">${st.kind === 'import' ? 'Fichier importé' : 'Voix : ' + esc(st.voice)}</span>` : '<span></span>'}
+              ${st.recorded || st.kind === 'import' ? `<span class="tag fam">${st.kind === 'import' ? 'Fichier importé' : `${icon(ICONS.coeur, 14)} ${esc(st.voice)}${st.kind === 'legacy' ? ' · ancienne version' : ''}`}</span>` : '<span class="tag">Voix Lunoo</span>'}
               ${pl ? `<button type="button" class="icon-btn ${pl.storyIds.includes(st.id) ? 'in' : ''}" data-act="pl-toggle" data-v="${st.id}" aria-label="${pl.storyIds.includes(st.id) ? 'Retirer de' : 'Ajouter à'} la playlist">${icon(pl.storyIds.includes(st.id) ? ICONS.check : ICONS.plus, 20)}</button>` : ''}
             </div>
             <div class="pstory-actions">
@@ -246,6 +262,7 @@ ctx.screens['p-stories'] = {
       <aside class="aside">
         <span class="label">Ce soir, ${childName()} peut choisir</span>
         ${chips('st-choose', [[1, '1'], [2, '2'], [3, '3'], ['pl', 'Playlist']], s.stories.mode === 'playlist' ? 'pl' : s.stories.choose)}
+        <div class="row-setting"><div class="row-text"><span class="row-title">Générique et bruitages</span><span class="row-desc">Petite musique au début et à la fin, et quelques bruitages doux (un hibou, des vagues…)</span></div><button type="button" class="switch ${s.stories.fx !== false ? 'on' : ''}" role="switch" aria-checked="${s.stories.fx !== false}" aria-label="Générique et bruitages" data-act="st-fx"><span></span></button></div>
         <div class="row-setting"><div class="row-text"><span class="row-title">Ambiance sonore</span><span class="row-desc">Pluie, vagues, grillons… très bas sous la voix</span></div><button type="button" class="switch ${s.stories.ambience !== false ? 'on' : ''}" role="switch" aria-checked="${s.stories.ambience !== false}" aria-label="Ambiance sonore" data-act="st-amb"><span></span></button></div>
         <span class="muted small">Pour la sieste : ${s.stories.napChoose} histoire${s.stories.napChoose > 1 ? 's' : ''}. « Playlist » : la playlist choisie est lue telle quelle.</span>
         <hr>
@@ -397,6 +414,7 @@ ctx.screens['p-sounds'] = {
 };
 ctx.actions['so-type'] = (b) => { ctx.s.sound.type = b.dataset.v; save(); if (ambiencePlaying()) startAmbience({ ...ctx.s.sound, dur: 1 }); render(); };
 ctx.actions['so-vol'] = (b) => { const so = ctx.s.sound; so.vol = Math.max(0, Math.min(so.cap, so.vol + Number(b.dataset.d))); save(); setAmbienceVolume(so); render(); };
+ctx.actions['st-fx'] = () => { ctx.s.stories.fx = ctx.s.stories.fx === false; save(); render(); };
 ctx.actions['st-amb'] = () => { ctx.s.stories.ambience = ctx.s.stories.ambience === false; save(); render(); };
 ctx.actions['so-dur'] = (b) => { ctx.s.sound.dur = Number(b.dataset.v); save(); render(); };
 ctx.actions['so-test'] = () => { if (ambiencePlaying()) stopAmbience(); else startAmbience({ ...ctx.s.sound, dur: 1 }); setTimeout(render, 50); };

@@ -81,7 +81,7 @@ export function defaultSettings() {
         { id: 'nuit', on: true, dur: 0 },
       ],
     },
-    stories: { choose: 2, napChoose: 1, mode: 'choice', playlistId: null, ambience: true },
+    stories: { choose: 2, napChoose: 1, mode: 'choice', playlistId: null, ambience: true, fx: true }, // fx : générique et bruitages
     rewards: { on: true, adult: false, done: {} }, // done : { 'AAAA-MM-JJ': { slotId: heure } }
     launch: { soir: { mode: 'pick', ids: [] }, sieste: { mode: 'pick', ids: [] } }, // derniers choix au lancement de la nuit
     customStories: [], // { id, title, animal, voice, kind: 'import' }

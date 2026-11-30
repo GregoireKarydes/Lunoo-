@@ -1,6 +1,7 @@
 // Démarrage de Lunoo : chargement, navigation, appui long, mode nuit.
 import { ctx, go, render, keepAwake, nightPhase, enterNight } from './ctx.js';
-import { kv, loadSettings } from './store.js';
+import { kv, loadSettings, saveSettings } from './store.js';
+import { cleanStoryRefs } from './narrator.js';
 import { audioContext, chime } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { save } from './ctx.js';
@@ -152,6 +153,7 @@ async function boot() {
     return go('rv-hello');
   }
   ctx.s = await loadSettings();
+  if (cleanStoryRefs(ctx.s)) saveSettings(ctx.s); // histoires réécrites : on retire les anciennes des playlists
   keepAwake(); // l'écran reste allumé jour et nuit
   if (!ctx.s.onboarded) return go('onb-welcome');
 

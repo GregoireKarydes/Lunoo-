@@ -1,7 +1,7 @@
 // Lecture d'une histoire : voix enregistrée, fichier importé, ou voix de la tablette.
 import { audio } from './store.js';
-import { BUILTIN_STORIES, storyPage, storyMinutes } from './data.js';
-import { startBed, stopBed, chime } from './sound.js';
+import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
+import { startBed, stopBed, chime, jingle, outro, storyFx } from './sound.js';
 
 export const recKey = (storyId, page) => `rec:${storyId}:${page}`;
 export const impKey = (storyId) => `imp:${storyId}`;
@@ -19,9 +19,25 @@ export function allStories(settings) {
     kind: 'builtin',
     voice: settings.recordings[s.id] ? settings.recordings[s.id].voice : 'Lunoo',
     recorded: !!settings.recordings[s.id],
+    fx: s.fx || null,
   }));
+  // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
+  const legacy = Object.keys(settings.recordings || {}).filter((id) => LEGACY_STORIES[id] && !BUILTIN_STORIES.some((b) => b.id === id)).map((id) => {
+    const L = LEGACY_STORIES[id], rec = settings.recordings[id];
+    return { id, title: L.title, animal: L.animal, amb: L.amb, bg: L.bg, minutes: null, pages: Array(rec.pages || 1).fill(''), kind: 'legacy', voice: rec.voice || 'Famille', recorded: true, fx: null };
+  });
   const custom = settings.customStories.map((s) => ({ ...s, kind: s.kind || 'import', recorded: true, bg: s.bg || '#ECE7DD', minutes: s.minutes || null }));
-  return [...builtin, ...custom];
+  return [...builtin, ...legacy, ...custom];
+}
+
+/** Retire des playlists et des derniers choix les histoires qui n'existent plus. Renvoie true si quelque chose a changé. */
+export function cleanStoryRefs(settings) {
+  const known = new Set(allStories(settings).map((x) => x.id));
+  let changed = false;
+  const keep = (ids) => { const out = (ids || []).filter((id) => known.has(id)); if (out.length !== (ids || []).length) changed = true; return out; };
+  (settings.playlists || []).forEach((pl) => { pl.storyIds = keep(pl.storyIds); });
+  ['soir', 'sieste'].forEach((k) => { if (settings.launch && settings.launch[k]) settings.launch[k].ids = keep(settings.launch[k].ids); });
+  return changed;
 }
 
 function frenchVoice() {
@@ -63,6 +79,11 @@ export async function playStory(story, settings, cb = {}) {
     speechSynthesis.speak(u);
   });
 
+  const cap = settings.sound.cap;
+  // Générique, bruitages et fin musicale (réglage « Générique et bruitages »), sauf pour les fichiers importés.
+  const dressed = story.kind !== 'import' && settings.stories.fx !== false;
+  const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
+
   // Ambiance très douce sous la voix (pluie, vagues, grillons…), sauf pour les fichiers importés.
   if (story.amb && story.kind !== 'import' && settings.stories.ambience !== false) {
     try { startBed(story.amb, settings.sound.cap); } catch (e) { /* son indisponible */ }
@@ -71,8 +92,9 @@ export async function playStory(story, settings, cb = {}) {
   (async () => {
     // Annonce du titre, pour que l'enfant comprenne qu'une nouvelle histoire commence.
     if (cb.intro) {
-      try { chime(); } catch (e) { /* pas de son */ }
-      await new Promise((r) => setTimeout(r, 900));
+      let d = 0.9;
+      try { if (dressed) d = jingle(cap) - 1.2; else chime(); } catch (e) { /* pas de son */ }
+      await wait(d);
       if (!stopped) await speak(cb.intro);
       if (!stopped) await new Promise((r) => setTimeout(r, 1000));
     }
@@ -86,10 +108,25 @@ export async function playStory(story, settings, cb = {}) {
         cb.onProgress && cb.onProgress(i / total, i + 1, total);
         const blob = story.recorded ? await audio.get(recKey(story.id, i)) : null;
         if (stopped) break;
+        // Bruitage au début de la page, puis la voix démarre pendant qu'il s'éteint.
+        const fxName = dressed && story.fx && story.fx[i];
+        if (fxName) {
+          let d = 0;
+          try { d = storyFx(fxName, cap); } catch (e) { d = 0; }
+          if (d) await wait(d * 0.7);
+          if (stopped) break;
+        }
         if (blob) await playBlob(blob);
         else await speak(storyPage(story.pages[i], settings.child));
         if (!stopped) await new Promise((r) => setTimeout(r, 1200));
       }
+    }
+    if (!stopped && dressed) {
+      stopBed(6);
+      let d = 0;
+      try { d = outro(cap); } catch (e) { d = 0; }
+      cb.onProgress && cb.onProgress(1, 0, 0);
+      await wait(d);
     }
     if (!stopped) { stopBed(4); cb.onProgress && cb.onProgress(1, 0, 0); cb.onEnd && cb.onEnd(); }
   })();
