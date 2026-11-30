@@ -2,7 +2,7 @@
 // Affiché à la fin du premier lancement, et à revoir quand on veut (espace parent › Tutoriel).
 // Code lu aussi par Safari 12 : pas de ?. ni ??.
 import { ctx, esc, go, render } from './ctx.js';
-import { ICONS, PALETTES } from './data.js';
+import { ICONS, PALETTES, sleepAnimal } from './data.js';
 import { animalSVG, icon, moonSVG } from './animal.js';
 import { fanfare, pop } from './sound.js';
 
@@ -78,9 +78,9 @@ const STEPS = [
     p: () => 'À l’heure du dodo : on garde le doigt appuyé, on choisit, et c’est parti.',
     hint: () => ['Gardez le doigt sur « Lancer la nuit »', `Touchez « ${nm()} choisit »`, 'Touchez « Comme la dernière nuit »', 'Bonne nuit !'],
     art: (st) => (st === 0 ? `<div class="tm-screen" style="background:#1F2250;color:#FBF6EE">
-        <div class="tm-row"><div class="tm-animal">${animalSVG('hibou', { size: 92, asleep: true })}</div>
+        <div class="tm-row"><div class="tm-animal">${animalSVG(sleepAnimal(ctx.s), { size: 92, asleep: true })}</div>
         <div class="tm-col"><span class="tm-say">C’est l’heure de dormir</span>${hold('night', `<span class="tm-hold">${icon(ICONS.nuit, 16)}<b>Lancer la nuit</b></span>`)}</div></div></div>`
-      : st === 3 ? `<div class="tm-screen" style="background:#000;color:#FBF6EE"><div class="tm-row"><div class="tm-animal dim">${animalSVG('hibou', { size: 92, asleep: true })}</div><div class="tm-col"><span class="tm-say">Bonne nuit, ${nm()}</span></div></div></div>`
+      : st === 3 ? `<div class="tm-screen" style="background:#000;color:#FBF6EE"><div class="tm-row"><div class="tm-animal dim">${animalSVG(sleepAnimal(ctx.s), { size: 92, asleep: true })}</div><div class="tm-col"><span class="tm-say">Bonne nuit, ${nm()}</span></div></div></div>`
       : `<div class="tm-screen tm-light">
         <b class="tm-h">${st === 1 ? 'Des histoires avant de dormir ?' : `Combien d’histoires pour ${nm()} ?`}</b>
         ${st === 1 ? `<div class="tm-tiles four">${tap('child', `<span class="tm-tile">${icon(ICONS.histoire, 18)}<b>${nm()} choisit</b></span>`)}<span class="tm-tile">${icon(ICONS.list, 18)}<b>Je choisis</b></span><span class="tm-tile">${icon(ICONS.star, 18)}<b>Au hasard</b></span><span class="tm-tile">${icon(ICONS.nuit, 18)}<b>Pas d’histoire</b></span></div>`
@@ -111,7 +111,7 @@ ctx.screens.tour = {
     const pal = PALETTES[ctx.s.child.color] || PALETTES.corail;
     let content;
     if (last) {
-      content = `<div class="tour-end">${animalSVG('hibou', { size: 140 })}
+      content = `<div class="tour-end">${animalSVG(sleepAnimal(ctx.s), { size: 140 })}
         <h1>À vous de jouer !</h1>
         <p class="lead">Sans voix de la famille, pas d’histoire : commencez par en demander une.</p>
         <div class="tour-cta">

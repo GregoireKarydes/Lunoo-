@@ -89,3 +89,18 @@ export function bufferPlayer(buf, onended) {
   };
   return p;
 }
+
+// Secours : un seul élément <audio>, « débloqué » pendant un vrai toucher. iOS accepte ensuite qu'il rejoue
+// d'autres pages tout seul (un nouvel élément créé sans toucher serait refusé, et la page serait sautée).
+let voiceEl = null;
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+export function primeVoiceElement() {
+  if (voiceEl && voiceEl.primed) return;
+  if (!voiceEl) { voiceEl = new Audio(); voiceEl.setAttribute('playsinline', ''); }
+  try {
+    voiceEl.src = SILENT;
+    const p = voiceEl.play();
+    if (p && p.then) p.then(() => { voiceEl.pause(); voiceEl.primed = true; }, () => {}); else voiceEl.primed = true;
+  } catch (e) { /* rien */ }
+}
+export function voiceElement() { if (!voiceEl) { voiceEl = new Audio(); voiceEl.setAttribute('playsinline', ''); } return voiceEl; }

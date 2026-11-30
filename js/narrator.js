@@ -2,7 +2,7 @@
 // Une même histoire peut avoir plusieurs voix (Mamie, Papa…) : chacune est une « version ».
 // Aucune voix de synthèse : sans enregistrement, l'histoire n'apparaît pas pour l'enfant.
 import { audio } from './store.js';
-import { decodeBlob, bufferPlayer } from './voice.js';
+import { decodeBlob, bufferPlayer, voiceElement } from './voice.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
 import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
 
@@ -194,11 +194,14 @@ export async function playStory(item, settings, cb = {}) {
       if (stopped) return done();
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
-      const a = new Audio(url);
+      const a = voiceElement();
+      a.onplaying = null; a.onended = null; a.onerror = null; a.onpause = null;
+      a.src = url;
       current = a;
       a.onplaying = () => arm(a); a.onpause = clear; a.onseeked = () => { if (!a.paused) arm(a); };
       a.onended = done; a.onerror = done;
-      a.play().catch(done);
+      // Refusé (rare) : on attend un peu avant de passer, plutôt que de sauter toute l'histoire d'un coup.
+      a.play().catch(() => setTimeout(done, 800));
     });
   });
 

@@ -1,6 +1,6 @@
 // Écrans de l'enfant : accueil, choix des histoires, lecture, moments, nuit, réveil.
 import { ctx, esc, go, render, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake } from './ctx.js';
-import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, storyLength, DONE_SAY, momentTalk, WORLDS, WORLD_ORDER } from './data.js';
+import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, sleepAnimal, storyLength, DONE_SAY, momentTalk, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
 import { playable, findItem, playStory } from './narrator.js';
@@ -15,7 +15,8 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 // Animal du moment + son décor animé (bulles au bain, gouttes sous la douche…).
 export { hhmm };
 export function sceneBlock(kind, asleep, size, animal = null) {
-  const a = animal || momentAnimal(kind);
+  // Tout ce qui dort (dodo, nuit, bientôt le matin) prend l'animal de la nuit choisi par la famille.
+  const a = animal || (['dodo', 'nuit', 'soon'].indexOf(kind) >= 0 ? sleepAnimal(ctx.s) : momentAnimal(kind));
   const sc = sceneFor(kind, { asleep });
   return `${animalSVG(a, { size, cls: sc.cls || (asleep ? '' : 'bob'), asleep, label: ANIMALS[a].label })}${sc.html}`;
 }
@@ -153,7 +154,7 @@ ctx.screens.home = {
       ${parentCorner(p.bg)}
       <h1 class="hello">Coucou ${esc(c.name)} !</h1>
       <div class="home-main">
-        <div class="home-animal">${animalSVG('hibou', { size: 340, cls: 'bob', label: 'Hibou' })}</div>
+        <div class="home-animal">${animalSVG(sleepAnimal(ctx.s), { size: 340, cls: 'bob', label: ANIMALS[sleepAnimal(ctx.s)].label })}</div>
       </div>
     </div>`;
   },
@@ -206,7 +207,7 @@ ctx.screens.pick = {
               ${s.minutes ? `<span class="len-tag len-${storyLength(s.minutes).id}" aria-label="Environ ${s.minutes} minutes">${moons(lenLevel(s.minutes))}<b>${s.minutes} min</b></span>` : ''}</span>
             <span class="story-title">${esc(s.title)}</span>
           </button>`;
-        }).join('') : `<div class="empty pick-empty">${animalSVG('hibou', { size: 120, asleep: true })}<p>Pas encore d’histoire ici.<br>Demande à un grand !</p></div>`}
+        }).join('') : `<div class="empty pick-empty">${animalSVG(sleepAnimal(ctx.s), { size: 120, asleep: true })}<p>Pas encore d’histoire ici.<br>Demande à un grand !</p></div>`}
       </div>
       <div class="pick-foot"><button type="button" class="btn primary xl go-btn" data-act="pick-go" ${sel.length ? '' : 'disabled'}>C'est parti ! ${icon(ICONS.play, 26, 'fill="#F5C451" stroke="none"')}</button></div>
     </div>`;
@@ -232,6 +233,10 @@ ctx.actions['pick-go'] = () => {
   if (ctx.ritual) ctx.ritual.chosen = ids; else ctx.free = { chosen: ids };
   go('player', { i: 0 });
 };
+
+// La nuit, l'animal est dessiné en tons sourds (rien de clair qui éblouit).
+const NIGHT_COLORS = { body: '#7A4A33', belly: '#8E6E5C' };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ---------- Lecture ----------
 let player = null;
@@ -378,8 +383,8 @@ ctx.screens.night = {
       return `<div class="screen child soon" data-act="night-touch">
         ${parentCorner('#3B2F4F', '#C9834F', 0.3)}
         <div class="sun low" aria-hidden="true"></div>
-        <div class="soon-inner">${animalSVG('hibou', { size: 280, asleep: true })}
-          <h1>Le soleil se lève…</h1><p>Le hibou dort encore un peu. Reste au lit, c'est bientôt.</p></div>
+        <div class="soon-inner">${animalSVG(sleepAnimal(ctx.s), { size: 280, asleep: true })}
+          <h1>Le soleil se lève…</h1><p>${cap(ANIMALS[sleepAnimal(ctx.s)].art)} dort encore un peu. Reste au lit, c'est bientôt.</p></div>
       </div>`;
     }
     // Trois modes bien distincts :
@@ -393,9 +398,9 @@ ctx.screens.night = {
       ${parentCorner('#000', '#3A2A1A', 0.25)}
       <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op.toFixed(2)}">
         <div class="night-glow" style="--tint:${tint}"></div>
-        ${animalSVG('hibou', { colors: { body: '#7A4A33', belly: '#8E6E5C' }, size: 260, asleep: true, cls: 'sleep-breath' })}
+        ${animalSVG(sleepAnimal(ctx.s), { colors: NIGHT_COLORS, lid: '#A08A7A', size: 260, asleep: true, cls: 'sleep-breath' })}
         <p class="night-text">C'est encore l'heure de dormir</p>
-        <p class="night-sub">Chut… le hibou dort encore. On reste dans son lit.</p>
+        <p class="night-sub">Chut… ${ANIMALS[sleepAnimal(ctx.s)].art} dort encore. On reste dans son lit.</p>
         <div class="night-track" aria-label="Le matin arrive bientôt">
           ${moonSVG(26, '#000', '#6E5646')}
           <span class="nt-bar"><span style="width:${Math.round(nightProgress() * 100)}%"></span></span>

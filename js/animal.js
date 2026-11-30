@@ -238,12 +238,12 @@ export function animalSVG(animal, opts = {}) {
   const shape = SHAPES[animal] || SHAPES.hibou;
   const size = opts.size || 200;
   const label = opts.label || '';
-  const lid = (ANIMALS[animal] && ANIMALS[animal].lid) || DARK;
+  const lid = opts.lid || (ANIMALS[animal] && ANIMALS[animal].lid) || DARK;
   const aria = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"';
   return `<svg class="animal a-${animal} ${opts.cls || ''} ${opts.asleep ? 'asleep' : 'awake'}" viewBox="0 0 200 200" width="${size}" height="${size}" ${aria}>
     ${shape(pal.body, pal.belly)}
     ${NO_CHEEKS.indexOf(animal) < 0 ? cheeks : ''}
-    ${opts.asleep ? eyesClosed(pal.belly, lid) : eyesOpen(ANIMALS[animal] && ANIMALS[animal].eyePatch)}
+    ${opts.asleep ? eyesClosed(pal.belly, lid) : eyesOpen(opts.colors && opts.lid ? opts.colors.belly : (ANIMALS[animal] && ANIMALS[animal].eyePatch))}
   </svg>`;
 }
 

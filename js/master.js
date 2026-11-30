@@ -107,7 +107,12 @@ export async function masterTake(blob) {
   const raw = await toMono(decoded);
   const a = analysePcm(raw);
   // 1. Silences : on garde un petit souffle avant la première syllabe et une respiration à la fin.
-  const start = Math.max(0, a.start - 0.3), end = Math.min(a.duration, a.end + 0.6);
+  // Seuil très bas et relatif au bruit de la pièce : une fin murmurée (« Bonne nuit… ») n'est jamais coupée.
+  const fr0 = frames(raw), low = Math.max(a.floor * 2.2, 0.0025);
+  let f0 = 0; while (f0 < fr0.length && fr0[f0] <= low) f0++;
+  let f1 = fr0.length - 1; while (f1 > f0 && fr0[f1] <= low) f1--;
+  if (f0 >= fr0.length) { f0 = 0; f1 = fr0.length - 1; }
+  const start = Math.max(0, Math.min(a.start, f0 * 0.02) - 0.3), end = Math.min(a.duration, Math.max(a.end, (f1 + 1) * 0.02) + 0.9);
   const trimmed = raw.subarray(Math.floor(start * RATE), Math.ceil(end * RATE));
   // 2 et 3. Filtres et compression douce : une passe hors temps réel.
   const off = new (OAC())(1, trimmed.length, RATE);

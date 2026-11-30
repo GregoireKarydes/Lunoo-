@@ -3,7 +3,7 @@ import { ctx, esc, go, render, save, uid, fmtDur, sleepCheck, nextStep, launchNi
 import { checkInbox, inboxCount } from './voix.js';
 import { daySlots, currentSlot, setOverride, moveSlot } from './clock.js';
 import { editMoment } from './moment-edit.js';
-import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER } from './data.js';
+import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER, sleepAnimal } from './data.js';
 import { animalSVG, icon } from './animal.js';
 import { canDo, dayKey } from './rewards.js';
 import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox, arrowCount, nextCount } from './ui.js';
@@ -194,10 +194,10 @@ ctx.screens['p-child'] = {
         </div>
         <span class="label">Couleur</span>
         <div class="swatches">${Object.entries(PALETTES).map(([id, pp]) => `<button type="button" class="swatch ${c.color === id ? 'sel' : ''}" aria-pressed="${c.color === id}" aria-label="${pp.label}" data-act="pc-color" data-v="${id}" style="background:${pp.body}"></button>`).join('')}</div>
-        <span class="muted">Un animal différent accompagne chaque moment de la journée (coq au réveil, hibou pour dormir…) : il n'y a rien à choisir.</span>
+        <span class="muted">Un animal différent accompagne chaque moment de la journée (coq au réveil, hibou pour dormir… et vous pouvez le changer dans La journée) : il n'y a rien à choisir.</span>
       </div>
       <div class="side-preview"><span class="label">Aperçu</span>
-        <div class="preview sm" style="background:${p.bg}">${animalSVG('hibou', { size: 180 })}<span class="preview-hi">Coucou ${childName()} !</span></div>
+        <div class="preview sm" style="background:${p.bg}">${animalSVG(sleepAnimal(ctx.s), { size: 180 })}<span class="preview-hi">Coucou ${childName()} !</span></div>
         <span class="muted">Les changements sont enregistrés tout de suite.</span></div>
     </div>`;
     return parentLayout('p-child', `Le profil de ${childName()}`, body);
@@ -379,7 +379,7 @@ ctx.screens['p-night'] = {
       ['on', 'Reste allumé', 'L’animal endormi reste visible toute la nuit.', 'Déconseillé', 'bad', 0.8],
     ];
     const tint = { ambre: '#E39A47', rouge: '#D9786E', lune: '#E9C46A' };
-    const desc = { off: 'Écran noir : rien ne brille. Si l’enfant touche l’écran, le hibou endormi apparaît 10 secondes.', faible: 'Une lueur chaude et le hibou à peine visible. Pas de texte, rien qui éblouit.', on: 'Le hibou, le message « c’est encore l’heure de dormir » et la barre du matin restent visibles.' }[n.mode] || '';
+    const desc = { off: 'Écran noir : rien ne brille. Si l’enfant touche l’écran, son animal endormi apparaît 10 secondes.', faible: 'Une lueur chaude et l’animal endormi à peine visible. Pas de texte, rien qui éblouit.', on: 'L’animal endormi, le message « c’est encore l’heure de dormir » et la barre du matin restent visibles.' }[n.mode] || '';
     const body = `
       <div class="night-preview">
         <div class="nm-frame" aria-label="Aperçu de l’écran la nuit"><div class="nm-inner">${ctx.screens.night.render({ phase: 'night', preview: true })}</div></div>

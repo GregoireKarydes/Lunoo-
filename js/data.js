@@ -107,6 +107,16 @@ export const MOMENT_COLORS = ['#FCEBC0', '#FDE7B0', '#FFE0CC', '#FCEDF3', '#EDE7
  * Apparence d'un moment : celle de son type, puis ce que le parent a personnalisé
  * (label, say, icon, animal, bg). Ajoute « animal », l'animal à afficher.
  */
+/**
+ * L'animal de la nuit : celui que la famille a choisi pour le moment « Dodo » (par exemple le mouton
+ * pour un enfant qui a peur du hibou). Il sert pour la veilleuse, l'écran « bientôt le matin » et tout ce qui dort.
+ */
+export function sleepAnimal(s) {
+  const slots = (s && s.clock && s.clock.slots) || [];
+  const d = slots.find((x) => x.type === 'dodo' && x.animal && ANIMALS[x.animal]);
+  return d ? d.animal : momentAnimal('dodo');
+}
+
 export function slotInfo(sl) {
   const base = CLOCK_TYPES[sl.type] || CLOCK_TYPES.jeu;
   const o = { ...base, animal: momentAnimal(sl.type) };
@@ -304,9 +314,9 @@ const TALK = {
     'Chut… le chat fait la sieste. Toi aussi, tu peux te reposer un peu.',
   ],
   dodo: [
-    'C’est l’heure de dormir, {P}. Le hibou te souhaite une très douce nuit.',
+    'C’est l’heure de dormir, {P}. {A} te souhaite une très douce nuit.',
     'La journée est finie. Tu as fait plein de belles choses aujourd’hui. Bonne nuit, {P}.',
-    'Ferme les yeux tout doucement. Le hibou veille sur toi.',
+    'Ferme les yeux tout doucement. {A} veille sur toi.',
   ],
 };
 const DONE_TALK = [
@@ -330,11 +340,18 @@ export function momentTalk(cur, name, next, waiting = false) {
   const nx0 = typeof next === 'string' ? { type: next } : next;
   const type = sl.type, info = slotInfo(sl), custom = !!((sl.say || '').trim() || (type === 'perso'));
   const n = name || '';
-  const fill = (t) => t.split('{P}').join(n).replace(/\s+,/g, ',').replace(/^,\s*/, '');
+  const art = (ANIMALS[info.animal] && ANIMALS[info.animal].art) || 'ton ami';
+  const fill = (t) => t.split('{P}').join(n).split('{A}').join(art.charAt(0).toUpperCase() + art.slice(1)).replace(/\s+,/g, ',').replace(/^,\s*/, '');
   let main;
   if (waiting) main = `${DONE_SAY[type] || 'C’est fait !'} ${fill(pickOne(DONE_TALK))}`;
   else if (custom) main = n ? `${n}, ${info.say.charAt(0).toLowerCase()}${info.say.slice(1)}` : info.say;
-  else main = fill(pickOne(TALK[type] || ['Coucou {P} !']));
+  else {
+    // Si la famille a choisi un autre animal pour ce moment, on ne parle pas de l'animal par défaut.
+    const def = ANIMALS[momentAnimal(type)];
+    let lines = TALK[type] || ['Coucou {P} !'];
+    if (info.animal !== momentAnimal(type) && def) { const f = lines.filter((l) => l.toLowerCase().indexOf(def.label.toLowerCase()) < 0); if (f.length) lines = f; }
+    main = fill(pickOne(lines));
+  }
   let nx = '';
   if (nx0 && !['sieste', 'dodo'].includes(type)) {
     const ni = slotInfo(nx0);

@@ -131,15 +131,27 @@ function loadFile(n) {
       .then((buf) => {
         // Les MP3 commencent et finissent par quelques millisecondes de silence (encodeur) : on les saute
         // pour que l'ambiance boucle sans trou.
-        const d = buf.getChannelData(0), lim = Math.min(d.length, Math.floor(buf.sampleRate * 0.3));
-        let a = 0; while (a < lim && Math.abs(d[a]) < 1e-4) a++;
-        let b = d.length - 1; while (b > d.length - lim && Math.abs(d[b]) < 1e-4) b--;
-        buf.loopA = a / buf.sampleRate; buf.loopB = (b + 1) / buf.sampleRate;
+        let out = buf;
+        if (n.indexOf('amb-') === 0) {
+          // Ambiance : on retire le silence de l'encodeur (début et fin) et on fait démarrer la boucle à un endroit
+          // pris au hasard, en recopiant le son (pas de loopStart ni de départ décalé : mal gérés par le vieux Safari,
+          // l'ambiance s'arrêtait au lieu de boucler).
+          const d0 = buf.getChannelData(0), lim = Math.min(d0.length, Math.floor(buf.sampleRate * 0.3));
+          let a = 0; while (a < lim && Math.abs(d0[a]) < 1e-4) a++;
+          let b = d0.length - 1; while (b > d0.length - lim && Math.abs(d0[b]) < 1e-4) b--;
+          const len = Math.max(1, b + 1 - a), rot = Math.floor(Math.random() * len);
+          out = audioContext().createBuffer(buf.numberOfChannels, len, buf.sampleRate);
+          for (let c = 0; c < buf.numberOfChannels; c++) {
+            const src = buf.getChannelData(c).subarray(a, a + len), dst = out.getChannelData(c);
+            dst.set(src.subarray(rot), 0); dst.set(src.subarray(0, rot), len - rot);
+          }
+        }
+        buf = out;
         fileBufs[n] = buf;
-        // Vieille tablette : on ne garde en mémoire que les 3 dernières ambiances.
+        // Vieille tablette : on ne garde en mémoire que les 4 dernières ambiances.
         if (n.indexOf('amb-') === 0) {
           ambOrder = ambOrder.filter((x) => x !== n).concat([n]);
-          while (ambOrder.length > 3) { const old = ambOrder.shift(); delete fileBufs[old]; delete fileLoading[old]; }
+          while (ambOrder.length > 4) { const old = ambOrder.shift(); delete fileBufs[old]; delete fileLoading[old]; }
         }
         return buf;
       })
@@ -164,10 +176,8 @@ export function storySoundNames(item) {
 function playFile(ac, name, out, loop) {
   const buf = fileBufs[name]; if (!buf) return null;
   const s = ac.createBufferSource(); s.buffer = buf; s.loop = !!loop;
-  if (loop && buf.loopB > buf.loopA) { s.loopStart = buf.loopA; s.loopEnd = buf.loopB; }
   s.connect(out);
-  // Une ambiance ne démarre pas toujours au même endroit : on n'entend jamais deux fois le même début.
-  s.start(ac.currentTime + 0.03, loop ? buf.loopA + Math.random() * Math.max(0, buf.loopB - buf.loopA - 1) : (buf.loopA || 0));
+  s.start(ac.currentTime + 0.03);
   return s;
 }
 

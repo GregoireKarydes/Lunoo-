@@ -3,6 +3,7 @@ import { ctx, go, render, keepAwake, nightPhase, enterNight } from './ctx.js';
 import { kv, loadSettings, saveSettings } from './store.js';
 import { cleanStoryRefs } from './narrator.js';
 import { audioContext, chime } from './sound.js';
+import { primeVoiceElement } from './voice.js';
 import { currentSlot, setOverride } from './clock.js';
 import { save } from './ctx.js';
 import './onboarding.js';
@@ -44,7 +45,7 @@ document.addEventListener('change', (e) => {
 
 // Le son et l'écran actif ne peuvent démarrer qu'après un vrai geste de l'utilisateur.
 // Sur un vieil iPad, « pointerdown » est recréé par legacy.js (pas un vrai geste) : on écoute aussi touchend et click.
-const gesture = (e) => { if (e && e.isTrusted === false) return; audioContext(); keepAwake(true); };
+const gesture = (e) => { if (e && e.isTrusted === false) return; audioContext(); keepAwake(true); primeVoiceElement(); };
 document.addEventListener('pointerdown', gesture, { passive: true });
 document.addEventListener('touchend', gesture, { passive: true, capture: true });
 document.addEventListener('click', gesture, { capture: true });

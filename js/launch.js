@@ -2,7 +2,7 @@
 // par-dessus l'écran de l'enfant ou l'espace parent. Les choix sont gardés pour la fois suivante :
 // dès la deuxième fois, un seul écran « Comme d'habitude ? » suffit.
 import { ctx, esc, go, save, launchNight, launchStories, fmtDur } from './ctx.js';
-import { ICONS, SOUNDS, storyLength, WORLDS, WORLD_ORDER } from './data.js';
+import { ICONS, SOUNDS, storyLength, WORLDS, WORLD_ORDER, sleepAnimal } from './data.js';
 import { animalSVG, icon } from './animal.js';
 import { arrowCount, nextCount } from './ui.js';
 import { playable, recordedStoryCount } from './narrator.js';
@@ -97,7 +97,7 @@ function stockWarning() {
 }
 
 function noStories() {
-  return `<div class="wz-empty">${animalSVG('hibou', { size: 90, asleep: true })}
+  return `<div class="wz-empty">${animalSVG(sleepAnimal(ctx.s), { size: 90, asleep: true })}
     <strong>Aucune histoire n’a encore de voix</strong>
     <span>Dans Lunoo, les histoires sont racontées par la famille. Demandez à un proche d’en enregistrer une : il lui suffit d’un téléphone.</span>
     <button type="button" class="btn primary" data-w="ask-proche">${icon(ICONS.famille, 20)}Demander à un proche</button>
