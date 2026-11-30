@@ -387,12 +387,12 @@ let bed = null;
 let bedMuted = false; // coupée par un parent : reste coupée pour les histoires suivantes de la soirée
 export function setBedMuted(v) { bedMuted = !!v; }
 let bedLevel = 0, bedDucked = false;
-const DUCK = 0.45; // sous la voix, l'ambiance s'efface un peu ; entre les pages, elle revient
+const DUCK = 0.38; // sous la voix, l'ambiance s'efface (environ −8 dB) ; entre les pages, elle revient
 export function startBed(type, cap = 40, fadeIn = 3) {
   stopBed(bed ? 2.5 : 0); // en cours d'histoire : fondu enchaîné vers le nouveau décor
   if (!type || bedMuted) return;
   const ac = audioContext();
-  bedLevel = Math.min(cap, 40) / 100 * 0.6;
+  bedLevel = Math.min(cap, 40) / 100 * 0.55;
   bed = channel(ac, bedDucked ? bedLevel * DUCK : bedLevel, fadeIn);
   build(type, ac, bed);
 }

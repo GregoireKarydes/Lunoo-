@@ -26,9 +26,35 @@ export function blobDuration(blob) {
  * Lecteur d'un AudioBuffer avec pause, reprise et saut : { play(at?), pause(), seek(at), stop(), currentTime, duration, paused, ended }.
  * Rappels facultatifs : onplay(), onpause(), onended().
  */
+// Niveau de voix visé (le même pour toutes les voix et toutes les pages), bien au-dessus de l'ambiance.
+const VOICE_RMS = 0.13;
+
+/**
+ * Gain qui amène la parole au niveau visé, quel que soit l'enregistrement (ancien, non traité, téléphone peu sensible).
+ * On mesure l'énergie des passages parlés seulement (pas les silences).
+ */
+export function voiceGain(buf) {
+  if (buf.voiceGain) return buf.voiceGain;
+  const d = buf.getChannelData(0), win = Math.max(1, Math.floor(buf.sampleRate * 0.03)), lv = [];
+  for (let i = 0; i + win <= d.length; i += win) {
+    let s = 0; for (let k = i; k < i + win; k += 3) s += d[k] * d[k];
+    lv.push(Math.sqrt(s / Math.ceil(win / 3)));
+  }
+  const sorted = lv.slice().sort((a, b) => a - b);
+  const floor = sorted[Math.floor(sorted.length * 0.1)] || 0;
+  const speech = lv.filter((v) => v > Math.max(floor * 3, 0.004));
+  const rms = speech.length ? Math.sqrt(speech.reduce((a, v) => a + v * v, 0) / speech.length) : 0;
+  buf.voiceGain = rms ? Math.max(0.6, Math.min(10, VOICE_RMS / rms)) : 1;
+  return buf.voiceGain;
+}
+
 export function bufferPlayer(buf, onended) {
   const ac = audioContext();
-  const gain = ac.createGain(); gain.connect(ac.destination);
+  // Voix : remise à niveau, puis un limiteur doux pour monter sans jamais saturer.
+  const gain = ac.createGain(); gain.gain.value = voiceGain(buf);
+  const lim = ac.createDynamicsCompressor();
+  lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.12;
+  gain.connect(lim); lim.connect(ac.destination);
   let src = null, t0 = 0, off = 0, playing = false, ended = false;
   const stopSrc = () => {
     if (!src) return;
@@ -59,7 +85,7 @@ export function bufferPlayer(buf, onended) {
     },
     pause() { if (!playing) return; off = p.currentTime; playing = false; stopSrc(); if (p.onpause) p.onpause(); },
     seek(at) { if (playing) p.play(at); else { off = Math.max(0, Math.min(at, buf.duration - 0.02)); ended = false; } },
-    stop() { playing = false; stopSrc(); try { gain.disconnect(); } catch (e) { /* rien */ } },
+    stop() { playing = false; stopSrc(); try { gain.disconnect(); lim.disconnect(); } catch (e) { /* rien */ } },
   };
   return p;
 }
