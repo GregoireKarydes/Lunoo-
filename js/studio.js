@@ -21,6 +21,7 @@ let st = null;
 let preview = null; // aperçu du rendu en cours { ctl, el }
 const TUTO_KEY = 'lunoo-studio-tuto';
 const BED_CAP = 40;
+const REC_CAP = 22; // musique pendant l'enregistrement (avec des écouteurs, on l'entend très bien)
 
 function pickMime() {
   // Sur Apple, le MP4 (AAC) ; ailleurs le WebM. La prise est ensuite convertie en MP3 par le mastering.
@@ -147,7 +148,9 @@ ctx.screens['p-studio'] = {
     }
     if (!st.stream) {
       try {
-        st.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        // Voix au naturel : sans annulation d'écho ni réduction de bruit du téléphone, qui hachaient la voix
+        // dès que la musique de l'histoire jouait (elle reste très basse pendant l'enregistrement).
+        st.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       } catch (e) {
         toast('Autorisez le micro dans les réglages du navigateur pour enregistrer.');
         return;
@@ -234,7 +237,7 @@ function startRecorder() {
   st.counting = false;
   levels.length = 0;
   const mime = pickMime();
-  st.rec = new MediaRecorder(st.stream, mime ? { mimeType: mime } : undefined);
+  st.rec = new MediaRecorder(st.stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
   st.chunks = [];
   st.rec.ondataavailable = (e) => { if (e.data.size) st.chunks.push(e.data); };
   st.rec.onstop = onStop;
@@ -242,6 +245,8 @@ function startRecorder() {
   st.recording = true; st.paused = false; st.elapsed = 0; st.segStart = Date.now();
   st.tap = null;
   duckBed(true);
+  // Pendant l'enregistrement, la musique reste très basse : elle ne doit pas passer dans le micro.
+  try { startBed(pageBed(), REC_CAP, 0.6); duckBed(true); } catch (e) { /* rien */ }
   redraw();
 }
 
@@ -252,7 +257,7 @@ ctx.actions['studio-pause'] = () => {
     stopBed(0.6); // la musique s'arrête avec vous…
   } else {
     st.rec.resume(); st.paused = false; st.segStart = Date.now();
-    try { duckBed(true); startBed(pageBed(), BED_CAP, 0.8); } catch (e) { /* rien */ } // …et repart avec vous
+    try { duckBed(true); startBed(pageBed(), REC_CAP, 0.8); } catch (e) { /* rien */ } // …et repart avec vous
   }
   redraw();
 };
@@ -304,7 +309,7 @@ ctx.actions['studio-fx'] = (b) => {
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   if (st.recording && !st.paused) {
     st.tap = recTime() / 1000;
-    try { storyFx(P.fx, 22); } catch (e) { /* rien */ } // discret : avec des écouteurs, on l'entend parfaitement
+    try { storyFx(P.fx, 14); } catch (e) { /* rien */ } // discret : avec des écouteurs, on l'entend parfaitement
     b.classList.add('set');
     const s2 = b.querySelector('small'); if (s2) s2.textContent = `✓ Placé à ${fmt(st.tap * 1000)} · touchez encore pour déplacer`;
     return;

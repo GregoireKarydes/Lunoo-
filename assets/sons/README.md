@@ -1,4 +1,6 @@
-# Vrais sons de Lunoo (facultatif)
+# Vrais sons de Lunoo
+
+**Déjà inclus** : 13 ambiances et 20 bruitages enregistrés (voir `SOURCES.md`). Ce qui suit sert à en ajouter ou en remplacer.
 
 Sans fichier ici, la tablette **fabrique elle-même** les ambiances et les bruitages (synthèse).
 Déposez un vrai enregistrement dans ce dossier pour le remplacer : il est pris automatiquement

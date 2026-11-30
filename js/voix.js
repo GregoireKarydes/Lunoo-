@@ -11,7 +11,7 @@ import { ctx, esc, go, render, save } from './ctx.js';
 import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG } from './animal.js';
 import { audio } from './store.js';
-import { recKey, newVersion, sameVoice, removeVersion, library } from './narrator.js';
+import { recKey, newVersion, sameVoice, removeVersion, library, cleanMarks } from './narrator.js';
 import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
 import { masterTake } from './master.js';
 import { parentLayout, toast, confirmBox } from './ui.js';
@@ -171,7 +171,7 @@ function receivedBlock() {
   }
   return `<div class="card recv has-mail">
     <div class="card-row"><span class="label">Histoires reçues · ${inbox.items.length}</span>${refresh}</div>
-    <span class="muted small">Écoutez-la si vous le souhaitez (vous pouvez avancer ou reculer), puis offrez-la à ${name} quand vous voulez, même en cours d’écoute. Elle n’apparaît sur son écran qu’après votre accord.</span>
+    <span class="muted small">Écoutez-la si vous le souhaitez, avec sa musique et ses bruitages, puis offrez-la à ${name} quand vous voulez, même en cours d’écoute. Elle n’apparaît sur son écran qu’après votre accord.</span>
     ${inbox.items.map((it) => {
       const m = it.meta || {};
       if (m.broken) return `<div class="recv-item"><div class="grow"><strong>Message illisible</strong><span class="muted small">Envoyé avec un ancien lien</span></div><button type="button" class="mini-btn" data-act="voix-refuse" data-v="${it.item}">${icon(ICONS.trash, 16)}Supprimer</button></div>`;
@@ -330,11 +330,18 @@ function unbusy(b) { if (b && b.dataset.old) { b.disabled = false; b.innerHTML =
 
 ctx.actions['voix-check'] = (b) => { busy(b, 'Vérification…'); checkInbox(true).then(() => render()); };
 
-// Écouter l'histoire reçue avec le lecteur (temps, ±15 s, barre), avant ou pendant qu'on décide.
+// Écouter l'histoire reçue en entier (lecture / pause), avant ou pendant qu'on décide.
 ctx.actions['voix-listen'] = (b) => {
   const item = b.dataset.v, key = 'in:' + item;
   if (trackOn(key)) { stopTrack(); return render(); }
-  openTrack(key, async () => JSON.parse(await getItemText(item)).pages.map(dataUrlToBlob), () => { if (ctx.route === 'p-voix') render(); })
+  openTrack(key, async () => {
+    // L'histoire reçue, jouée comme sur l'écran de l'enfant : générique, ambiance, bruitages, voix.
+    const data = JSON.parse(await getItemText(item));
+    const story = BUILTIN_STORIES.find((x) => x.id === data.storyId) || {};
+    const blobs = data.pages.map(dataUrlToBlob);
+    return { kind: 'builtin', storyId: data.storyId, amb: story.amb || null, ambs: story.ambs || null, fx: story.fx || null,
+      marks: cleanMarks(data.marks), pageCount: blobs.length, getBlob: (k) => blobs[k] };
+  }, () => { if (ctx.route === 'p-voix') render(); })
     .catch((e) => toast('Impossible d’écouter : ' + (e.message || e)));
 };
 

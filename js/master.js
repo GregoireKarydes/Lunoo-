@@ -1,16 +1,15 @@
 // « Mastering » des voix : rendre l'enregistrement d'un téléphone propre, chaleureux et régulier.
 // Tout se fait dans le navigateur, sans serveur. Pour chaque page :
 //   1. on coupe les silences du début et de la fin ;
-//   2. filtre des graves parasites (souffle, chocs), un peu de présence sur la voix ;
-//   3. compression douce, puis expansion vers le bas entre les phrases (moins de bruit de fond) ;
-//   4. même volume pour toutes les pages et toutes les voix ;
-//   5. un soupçon de réverbération chaude (petite pièce) ;
-//   6. encodage MP3 léger (lamejs), lisible partout, même sur les vieux iPad. Sinon, WAV.
+//   2. filtre des graves parasites (souffle, chocs), un léger nettoyage du médium ;
+//   3. compression très douce (on garde la voix naturelle : pas de porte de bruit, qui hachait les fins de mots) ;
+//   4. même volume pour toutes les pages et toutes les voix, sans trop remonter le bruit de fond ;
+//   5. encodage MP3 de bonne qualité (44,1 kHz, 96 kbit/s), lisible partout, même sur les vieux iPad. Sinon, WAV.
 // Code lu aussi par Safari 12 : pas de ?. ni ??.
 import { audioContext } from './sound.js';
 
-const RATE = 22050;
-const KBPS = 64; // mono 22 kHz : une page d'une minute pèse environ 480 Ko
+const RATE = 44100;
+const KBPS = 96; // mono 44,1 kHz : une page d'une minute pèse environ 720 Ko
 
 let lamePromise = null;
 /** Charge l'encodeur MP3 à la demande (il n'est utile que pour enregistrer). */
@@ -78,14 +77,6 @@ function analysePcm(pcm) {
   return { duration: pcm.length / RATE, speech: speechFrames.length * 0.02, peak, clip: clip / Math.max(1, pcm.length), rms, floor, thr, start: first * 0.02, end: (last + 1) * 0.02 };
 }
 
-// Réponse impulsionnelle d'une petite pièce chaleureuse (bruit qui décroît, filtré).
-function roomIR(ac) {
-  const len = Math.round(RATE * 0.7), ir = ac.createBuffer(1, len, RATE), d = ir.getChannelData(0);
-  let lp = 0;
-  for (let i = 0; i < len; i++) { lp = lp * 0.7 + (Math.random() * 2 - 1) * 0.3; d[i] = lp * Math.pow(1 - i / len, 3.2); }
-  return ir;
-}
-
 function toWav(pcm) {
   const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
   const str = (o, s) => { for (let k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
@@ -116,42 +107,27 @@ export async function masterTake(blob) {
   const raw = await toMono(decoded);
   const a = analysePcm(raw);
   // 1. Silences : on garde un petit souffle avant la première syllabe et une respiration à la fin.
-  const start = Math.max(0, a.start - 0.15), end = Math.min(a.duration, a.end + 0.45);
+  const start = Math.max(0, a.start - 0.3), end = Math.min(a.duration, a.end + 0.6);
   const trimmed = raw.subarray(Math.floor(start * RATE), Math.ceil(end * RATE));
-  // 2 et 3. Filtres, compression, réverbération : une passe hors temps réel.
-  const tail = Math.round(RATE * 0.6);
-  const off = new (OAC())(1, trimmed.length + tail, RATE);
+  // 2 et 3. Filtres et compression douce : une passe hors temps réel.
+  const off = new (OAC())(1, trimmed.length, RATE);
   const b = off.createBuffer(1, trimmed.length, RATE); b.getChannelData(0).set(trimmed);
   const src = off.createBufferSource(); src.buffer = b;
-  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85; hp.Q.value = 0.7;
-  const mud = off.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 320; mud.Q.value = 1; mud.gain.value = -2.5;
-  const pres = off.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.9; pres.gain.value = 2.5;
-  const air = off.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 9500;
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 75; hp.Q.value = 0.6;
+  const mud = off.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 300; mud.Q.value = 1; mud.gain.value = -1.5;
+  const pres = off.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3500; pres.Q.value = 0.8; pres.gain.value = 1.2;
   const comp = off.createDynamicsCompressor();
-  comp.threshold.value = -26; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.22;
-  const dry = off.createGain(); dry.gain.value = 1;
-  const wet = off.createGain(); wet.gain.value = 0.09;
-  const conv = off.createConvolver(); conv.buffer = roomIR(off);
-  src.connect(hp); hp.connect(mud); mud.connect(pres); pres.connect(air); air.connect(comp);
-  comp.connect(dry); comp.connect(conv); conv.connect(wet);
-  dry.connect(off.destination); wet.connect(off.destination);
+  comp.threshold.value = -22; comp.knee.value = 14; comp.ratio.value = 2.2; comp.attack.value = 0.012; comp.release.value = 0.3;
+  src.connect(hp); hp.connect(mud); mud.connect(pres); pres.connect(comp); comp.connect(off.destination);
   src.start(0);
   const out = (await off.startRendering()).getChannelData(0);
-  // Expansion vers le bas entre les phrases : le bruit de fond baisse quand personne ne parle.
-  const fr = frames(out), n = Math.round(RATE * 0.02);
-  const thr = Math.max(percentile(fr, 0.1) * 3, 0.008);
-  let g = 1;
-  for (let f = 0; f < fr.length; f++) {
-    const target = fr[f] > thr ? 1 : 0.35;
-    for (let k = f * n, e = Math.min(out.length, (f + 1) * n); k < e; k++) { g += (target - g) * (target > g ? 0.02 : 0.0015); out[k] *= g; }
-  }
-  // 4. Volume : même niveau de parole pour toutes les pages, sans saturer.
+  // 4. Volume : même niveau de parole pour toutes les pages, sans saturer ni trop remonter le bruit de fond.
   const b2 = analysePcm(out);
-  let gain = b2.rms ? 0.12 / b2.rms : 1;
-  gain = Math.min(gain, 8);
+  let gain = b2.rms ? 0.11 / b2.rms : 1;
+  gain = Math.min(gain, 4);
   let peak = 0;
   for (let k = 0; k < out.length; k++) { out[k] *= gain; const v = Math.abs(out[k]); if (v > peak) peak = v; }
-  if (peak > 0.95) { const r = 0.95 / peak; for (let k = 0; k < out.length; k++) out[k] *= r; }
+  if (peak > 0.9) { const r = 0.9 / peak; for (let k = 0; k < out.length; k++) out[k] *= r; }
   // Fondu très court au début et à la fin (pas de clic).
   const fade = Math.min(out.length >> 1, Math.round(RATE * 0.02));
   for (let k = 0; k < fade; k++) { out[k] *= k / fade; out[out.length - 1 - k] *= k / fade; }

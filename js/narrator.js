@@ -151,11 +151,16 @@ export function bedAt(item, i) {
 export async function playStory(item, settings, cb = {}) {
   // Tout de suite, pendant le toucher qui lance l'histoire : sinon un vieil iPad joue la voix sans ambiance ni bruitages.
   try { unlockAudio(); } catch (e) { /* rien */ }
-  let stopped = false, paused = false, current = null, url = null, clearMarks = null;
+  let stopped = false, paused = false, current = null, url = null, clearMarks = null, curPage = item.from || 0;
   const ctl = {
     get paused() { return paused; },
-    pause() { paused = true; if (current) current.pause(); },
-    resume() { paused = false; if (current) current.play().catch(() => {}); },
+    // En pause, l'ambiance s'arrête aussi ; elle repart avec la voix.
+    pause() { paused = true; if (current) current.pause(); try { stopBed(0.6); } catch (e) { /* rien */ } },
+    resume() {
+      paused = false;
+      if (item.kind !== 'import') { try { startBed(bedAt(item, curPage), settings.sound.cap, 0.8); duckBed(!!current); } catch (e) { /* rien */ } }
+      if (current) { const p = current.play(); if (p && p.catch) p.catch(() => {}); }
+    },
     stop() { stopped = true; stopBed(2); duckBed(false); if (clearMarks) clearMarks(); if (current) { if (current.stop) current.stop(); else current.pause(); } if (url) URL.revokeObjectURL(url); },
   };
   const cap = settings.sound.cap;
@@ -217,6 +222,9 @@ export async function playStory(item, settings, cb = {}) {
     } else {
       const total = item.pageCount;
       for (let i = from; i < to && !stopped; i++) {
+        curPage = i;
+        while (paused && !stopped) await wait(0.3); // en pause entre deux pages : on attend
+        if (stopped) break;
         cb.onProgress && cb.onProgress(i / total, i + 1, total);
         // Changement de décor sonore au fil de l'histoire (la forêt, puis le lac…).
         if (dressed && i > from && item.ambs && item.ambs[i]) { try { startBed(item.ambs[i], cap); } catch (e) { /* rien */ } }
@@ -227,7 +235,7 @@ export async function playStory(item, settings, cb = {}) {
         if (stopped) break;
         const blob = item.getBlob ? await item.getBlob(i) : await audio.get(recKey(item.storyId, i, item.verId));
         if (stopped) break;
-        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks); if (dressed) duckBed(false); }
+        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks); current = null; if (dressed) duckBed(false); }
         while (paused && !stopped) await wait(0.3);
         if (!stopped && i < to - 1) await wait(1.1);
       }

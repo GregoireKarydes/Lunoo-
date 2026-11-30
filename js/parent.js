@@ -9,7 +9,7 @@ import { canDo, dayKey } from './rewards.js';
 import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox, arrowCount, nextCount } from './ui.js';
 import { skipStory, toggleStoryAmbience, sleepNow } from './child.js';
 import { bedPlaying } from './sound.js';
-import { library, impKey, versionsOf, removeVersion, versionBlobs, playable } from './narrator.js';
+import { library, impKey, versionsOf, removeVersion, playable, findItem, itemKey } from './narrator.js';
 import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
 import { audio, exportBackup, importBackup } from './store.js';
 import { openLaunch } from './launch.js';
@@ -341,9 +341,9 @@ ctx.actions['lib-view'] = (b) => { stopTrack(); libView = b.dataset.v; render();
 ctx.actions['st-listen'] = (b) => {
   const id = b.dataset.v, verId = b.dataset.ver, key = libKey(id, verId);
   if (trackOn(key)) { stopTrack(); return render(); }
-  const v = versionsOf(ctx.s, id).find((x) => x.id === verId);
-  if (!v) return;
-  openTrack(key, () => versionBlobs(id, v), () => { if (ctx.route === 'p-stories') render(); })
+  const it = findItem(ctx.s, itemKey(id, verId));
+  if (!it) return;
+  openTrack(key, () => it, () => { if (ctx.route === 'p-stories') render(); })
     .catch((e) => toast(e.message || 'Écoute impossible'));
 };
 ctx.actions['st-del-ver'] = async (b) => {

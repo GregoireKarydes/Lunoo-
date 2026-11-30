@@ -114,6 +114,7 @@ function blip(ac, out, freq, start, dur, vol, type = 'sine') {
 // ils remplacent les sons générés. Sinon, la tablette continue de fabriquer le son elle-même.
 let soundList = null, listPromise = null;
 const fileBufs = {}, fileLoading = {};
+let ambOrder = [];
 function loadList() {
   if (!listPromise) {
     listPromise = fetch('assets/sons/sons.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])
@@ -127,7 +128,21 @@ function loadFile(n) {
   if (!fileLoading[n]) {
     fileLoading[n] = fetch('assets/sons/' + n + '.mp3').then((r) => { if (!r.ok) throw new Error('absent'); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => audioContext().decodeAudioData(b, res, rej)))
-      .then((buf) => { fileBufs[n] = buf; return buf; })
+      .then((buf) => {
+        // Les MP3 commencent et finissent par quelques millisecondes de silence (encodeur) : on les saute
+        // pour que l'ambiance boucle sans trou.
+        const d = buf.getChannelData(0), lim = Math.min(d.length, Math.floor(buf.sampleRate * 0.3));
+        let a = 0; while (a < lim && Math.abs(d[a]) < 1e-4) a++;
+        let b = d.length - 1; while (b > d.length - lim && Math.abs(d[b]) < 1e-4) b--;
+        buf.loopA = a / buf.sampleRate; buf.loopB = (b + 1) / buf.sampleRate;
+        fileBufs[n] = buf;
+        // Vieille tablette : on ne garde en mémoire que les 3 dernières ambiances.
+        if (n.indexOf('amb-') === 0) {
+          ambOrder = ambOrder.filter((x) => x !== n).concat([n]);
+          while (ambOrder.length > 3) { const old = ambOrder.shift(); delete fileBufs[old]; delete fileLoading[old]; }
+        }
+        return buf;
+      })
       .catch(() => null);
   }
   return fileLoading[n];
@@ -149,7 +164,10 @@ export function storySoundNames(item) {
 function playFile(ac, name, out, loop) {
   const buf = fileBufs[name]; if (!buf) return null;
   const s = ac.createBufferSource(); s.buffer = buf; s.loop = !!loop;
-  s.connect(out); s.start(ac.currentTime + 0.03);
+  if (loop && buf.loopB > buf.loopA) { s.loopStart = buf.loopA; s.loopEnd = buf.loopB; }
+  s.connect(out);
+  // Une ambiance ne démarre pas toujours au même endroit : on n'entend jamais deux fois le même début.
+  s.start(ac.currentTime + 0.03, loop ? buf.loopA + Math.random() * Math.max(0, buf.loopB - buf.loopA - 1) : (buf.loopA || 0));
   return s;
 }
 

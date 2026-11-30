@@ -1096,6 +1096,7 @@ select.input { padding: 0 12px; }
 .tp { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; padding: 8px 4px 2px; }
 .tp-play { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--navy); color: var(--cream); display: inline-flex; align-items: center; justify-content: center; }
 .tp-btn { flex: none; min-width: 46px; height: 36px; border-radius: 999px; border: 2px solid #D9D4EC; background: #fff; font-weight: 800; font-size: 13px; color: var(--ink); }
+.tp-page { flex: 1 1 auto; }
 .tp-time { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; color: var(--muted); min-width: 38px; text-align: center; }
 .tp-range { flex: 1 1 auto; min-width: 80px; height: 28px; -webkit-appearance: none; appearance: none; background: transparent; }
 .tp-range::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, var(--navy) var(--pct, 0%), #E3DEF3 var(--pct, 0%)); }

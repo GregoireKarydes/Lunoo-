@@ -76,7 +76,8 @@ js/studio-help.js indications de lecture, voix des personnages, conseils après 
 js/master.js      « mastering » des voix (silences, filtres, compression, volume, MP3)
 js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import, boîte aux lettres)
 js/boite.js       boîte aux lettres : chiffrement AES-GCM et dialogue avec le relais
-js/track.js       lecteur d'écoute (temps, ±15 s, barre) pour les histoires reçues et la bibliothèque
+js/track.js       écoute dans l'espace parent (lecture / pause, temps), avec ambiance et bruitages
+js/voice.js       lecture des voix par Web Audio (vieux iPad)
 js/tour.js        tutoriel (fin du premier lancement, puis espace parent › Tutoriel)
 js/legacy.js      compatibilité iOS 12 (script classique ES5)
 js/vendor/        qrcode.js (Kazuhiko Arase, MIT) ; lame.min.js (lamejs, LGPL-3.0, fichier séparé non modifié,
@@ -167,3 +168,12 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Ambiance qui s'efface sous la voix** et remonte entre les pages.
 - **Vrais sons** : déposer des MP3 CC0 dans `assets/sons/` remplace les sons générés (liste et recherches dans
   `assets/sons/README.md`) ; `tools/deploy.mjs` écrit `sons.json` tout seul.
+
+## Version 1.24
+
+- **Vrais sons** : 13 ambiances (forêt, vagues, ruisseau, nuit d'été, pluie, feu, ferme, savane, sous l'eau…) et 20 bruitages
+  (hibou, baleine, mouette, grenouille, sabots, pas dans la neige…) enregistrés, en boucles sans couture ; les sons du soir en profitent aussi.
+- **Voix plus naturelle** : plus de porte de bruit (qui hachait les fins de mots), micro sans traitement du téléphone,
+  MP3 en 44,1 kHz / 96 kbit/s (fini le grésillement), compression très douce.
+- **Écoute dans l'espace parent** : l'histoire complète avec musique et bruitages, juste lecture / pause et le temps ;
+  plus de pause toute seule entre deux pages ; en pause, l'ambiance s'arrête aussi.
