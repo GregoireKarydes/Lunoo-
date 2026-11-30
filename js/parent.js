@@ -396,6 +396,7 @@ ctx.screens['p-night'] = {
       ${n.mode === 'on' ? '<div class="warn-box">Les jeunes enfants sont très sensibles à la lumière du soir, même faible. Si vous laissez l’écran allumé, baissez la luminosité de la tablette au minimum et tournez-la vers le mur.</div>' : ''}
       <div class="card list">
         ${toggle('night.touchShow', n.touchShow, `Si ${childName()} touche l’écran la nuit`, 'Son compagnon apparaît endormi pendant 10 s : « on reste au lit »')}
+        ${toggle('night.showClock', n.showClock !== false, 'Afficher l’heure', 'Toute petite et discrète sous l’animal, pour les parents (en mode tout noir : seulement quand on touche l’écran)')}
         ${toggle('night.fade', n.fade, 'Extinction progressive', 'La lumière baisse doucement pendant les histoires')}
       </div>
       <div class="card"><strong>Écran toujours allumé, jour et nuit</strong>
@@ -410,7 +411,7 @@ ctx.actions['n-tint'] = (b) => { ctx.s.night.tint = b.dataset.v; save(); render(
 ctx.actions['n-level'] = (b) => { const n = ctx.s.night; const max = n.mode === 'faible' ? 15 : 40; n.level = Math.max(1, Math.min(max, n.level + Number(b.dataset.d) * (n.level < 5 ? 1 : 5))); save(); render(); };
 ctx.actions.toggle = (b) => {
   const [a, k] = b.dataset.key.split('.');
-  ctx.s[a][k] = !ctx.s[a][k]; save(); render();
+  ctx.s[a][k] = !b.classList.contains('on'); save(); render(); // d'après ce qui est affiché (réglages par défaut absents compris)
 };
 
 // ---------- Sons ----------

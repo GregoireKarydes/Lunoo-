@@ -235,6 +235,8 @@ ctx.actions['pick-go'] = () => {
 };
 
 
+const hhmmNow = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
 // ---------- Lecture ----------
 let player = null;
 ctx.screens.player = {
@@ -391,6 +393,7 @@ ctx.screens.night = {
       ${parentCorner('#000', '#333', 0.25)}
       <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op}">
         ${animalSVG(sleepAnimal(ctx.s), { size: 300, asleep: true, cls: 'sleep-breath', label: ANIMALS[sleepAnimal(ctx.s)].label + ' endormi' })}
+        ${n.showClock !== false ? `<div class="night-clock" id="night-clock">${hhmmNow()}</div>` : ''}
       </div>
     </div>`;
   },
@@ -399,6 +402,7 @@ ctx.screens.night = {
     clearInterval(nightTimer);
     let last = nightPhase();
     nightTimer = setInterval(() => {
+      const nc = document.getElementById('night-clock'); if (nc) nc.textContent = hhmmNow(); // l'heure discrète des parents
       const ph = nightPhase();
       if (ph === 'wake') { clearInterval(nightTimer); go('wake'); }
       else if (ph !== last) { last = ph; render(); }

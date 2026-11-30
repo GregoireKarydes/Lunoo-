@@ -1369,3 +1369,6 @@ select.input { padding: 0 12px; }
   .transport .lbl-s { display: inline; }
   .transport .btn.studio-ghost { width: 52px; min-height: 52px; padding: 0; justify-content: center; border-radius: 50%; }
 }
+
+/* Veilleuse : l'heure, toute petite et grise, pour les parents */
+.night-clock { margin-top: 18px; font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: 1px; color: #6E6A7A; font-variant-numeric: tabular-nums; }
