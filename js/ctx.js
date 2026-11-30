@@ -86,27 +86,40 @@ export function sleepCheck(s) {
 }
 
 // ---------- Écran toujours allumé, jour et nuit ----------
-// 1) Wake Lock (Chrome, Safari récent). 2) Sinon, une vidéo muette de 3 s en boucle,
-// lancée au premier toucher : c'est ce qui empêche l'iPad de se verrouiller quand Wake Lock est refusé.
+// 1) Wake Lock (Chrome, Safari 16.4 et plus). 2) Sinon (vieux iPad), la méthode de NoSleep.js : une petite vidéo
+// avec une piste son silencieuse, lue en boucle hors de la page. Elle doit démarrer pendant un vrai toucher
+// (pas un événement recréé par legacy.js), et elle avance sans cesse pour qu'iOS la considère comme active.
 let wakeLock = null;
 let awakeVideo = null;
 export const awakeState = { method: 'aucune' };
 
-function videoFallback() {
+function videoFallback(gesture) {
   if (!awakeVideo) {
     awakeVideo = document.createElement('video');
+    awakeVideo.setAttribute('title', 'Lunoo');
     awakeVideo.setAttribute('playsinline', '');
-    awakeVideo.setAttribute('muted', '');
-    awakeVideo.muted = true;
-    awakeVideo.loop = true;
+    awakeVideo.setAttribute('webkit-playsinline', '');
+    awakeVideo.preload = 'auto';
     awakeVideo.src = 'assets/awake.mp4';
-    awakeVideo.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
-    document.body.appendChild(awakeVideo);
+    awakeVideo.loop = true;
+    awakeVideo.addEventListener('timeupdate', () => { if (awakeVideo.currentTime > 0.5) awakeVideo.currentTime = Math.random() * 0.4; });
+    awakeVideo.addEventListener('pause', () => { awakeState.method = 'aucune'; });
   }
-  if (awakeVideo.paused) awakeVideo.play().then(() => { awakeState.method = 'vidéo'; }).catch(() => {});
+  if (gesture && awakeVideo.muted) { awakeVideo.muted = false; awakeVideo.pause(); } // un vrai toucher : on repasse au son (silencieux), plus efficace
+  if (!awakeVideo.paused) return;
+  const ok = () => { awakeState.method = 'vidéo'; };
+  const p = awakeVideo.play();
+  if (p && p.then) {
+    p.then(ok, () => {
+      // Hors d'un toucher, iOS refuse une vidéo avec du son : on la relance sans son en attendant le prochain toucher.
+      awakeVideo.muted = true;
+      const q = awakeVideo.play(); if (q && q.then) q.then(ok, () => {});
+    });
+  } else ok();
 }
 
-export async function keepAwake() {
+/** Garde l'écran allumé. gesture = appelé pendant un vrai toucher de l'utilisateur. */
+export async function keepAwake(gesture) {
   if (wakeLock) return;
   try {
     if ('wakeLock' in navigator) {
@@ -117,7 +130,7 @@ export async function keepAwake() {
       return;
     }
   } catch (e) { /* refusé : on passe à la vidéo */ }
-  videoFallback();
+  videoFallback(gesture);
 }
 
 // ---------- Rituel ----------

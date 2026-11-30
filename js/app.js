@@ -42,8 +42,39 @@ document.addEventListener('change', (e) => {
   if (el && ctx.changes && ctx.changes[el.dataset.change]) ctx.changes[el.dataset.change](el, e);
 });
 
-// Le son et l'écran actif ne peuvent démarrer qu'après un geste de l'utilisateur.
-document.addEventListener('pointerdown', () => { audioContext(); keepAwake(); }, { once: false, passive: true });
+// Le son et l'écran actif ne peuvent démarrer qu'après un vrai geste de l'utilisateur.
+// Sur un vieil iPad, « pointerdown » est recréé par legacy.js (pas un vrai geste) : on écoute aussi touchend et click.
+const gesture = (e) => { if (e && e.isTrusted === false) return; audioContext(); keepAwake(true); };
+document.addEventListener('pointerdown', gesture, { passive: true });
+document.addEventListener('touchend', gesture, { passive: true, capture: true });
+document.addEventListener('click', gesture, { capture: true });
+
+// iPad : un appui long sur un bouton ne produit pas de « clic » (Safari n'en envoie qu'après un toucher court).
+// Les enfants restent souvent appuyés (« C'est fait ! ») : à la fin d'un appui long sur place, on déclenche le bouton.
+const NO_LONGTAP = '[data-hold], [data-tourhold], .hold-btn, .night-hold, .ds[data-jump], .drag-handle, input, select, textarea';
+let longTap = null;
+document.addEventListener('touchstart', (e) => {
+  longTap = null;
+  if (e.touches.length !== 1) return;
+  const el = e.target.closest && e.target.closest('[data-act], [data-go]');
+  if (!el || el.disabled || e.target.closest(NO_LONGTAP)) return;
+  const t = e.touches[0];
+  longTap = { el, x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true, capture: true });
+document.addEventListener('touchmove', (e) => {
+  if (!longTap) return;
+  const t = e.touches[0];
+  if (Math.abs(t.clientX - longTap.x) > 14 || Math.abs(t.clientY - longTap.y) > 14) longTap = null; // c'est un défilement
+}, { passive: true, capture: true });
+document.addEventListener('touchend', (e) => {
+  const lt = longTap; longTap = null;
+  if (!lt || Date.now() - lt.at < 450) return; // toucher court : le clic normal s'en charge
+  const t = e.changedTouches[0];
+  const under = document.elementFromPoint(t.clientX, t.clientY);
+  if (!under || !lt.el.contains(under) || lt.el.disabled) return;
+  if (e.cancelable) e.preventDefault(); // jamais deux fois
+  lt.el.click();
+}, { passive: false, capture: true });
 
 // ---------- Appui long dans le coin pour l'espace parent ----------
 let holdTimer = null, holdEl = null;
