@@ -42,3 +42,20 @@ Pour tester en local, mettez-la à la main dans `js/boite.js` sans la committer 
 - 80 Mo par histoire, 20 histoires en attente par boîte.
 - « Créer un nouveau lien » dans Lunoo ferme l'ancienne boîte : les anciens liens affichent « ce lien n'est plus actif ».
 - Le relais n'accepte que le site `https://<propriétaire>.github.io` (réglé par le workflow) et `localhost`.
+
+## Sans GitHub Actions : tout publier depuis son ordinateur
+
+`tools/deploy.mjs` fait la même chose que le workflow, et publie le site sur **Cloudflare Pages** (`lunoo.pages.dev`)
+au lieu de GitHub Pages. Il faut Node.js 20+ et un fichier `.env` à la racine (ignoré par git) :
+
+```
+CLOUDFLARE_API_TOKEN=...
+CLOUDFLARE_ACCOUNT_ID=...
+```
+
+Le jeton a besoin, en plus du modèle « Edit Cloudflare Workers » : **Workers R2 Storage : Edit** et **Cloudflare Pages : Edit**.
+
+```bash
+node tools/deploy.mjs          # tout : stockage, relais, site
+node tools/deploy.mjs --site   # seulement le site (après une modification de l'appli)
+```
