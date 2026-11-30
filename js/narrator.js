@@ -3,7 +3,7 @@
 // Aucune voix de synthèse : sans enregistrement, l'histoire n'apparaît pas pour l'enfant.
 import { audio } from './store.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
-import { startBed, stopBed, jingle, outro, storyFx } from './sound.js';
+import { startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
 
 // Clé d'une page enregistrée. La version 'v0' garde l'ancien format (voix enregistrées avant les versions).
 export const recKey = (storyId, page, verId = 'v0') => (verId === 'v0' ? `rec:${storyId}:${page}` : `rec:${storyId}:${verId}:${page}`);
@@ -31,9 +31,23 @@ export const versionsOf = (s, storyId) => (s.voices && s.voices[storyId]) || [];
 /** Ajoute une version (les pages audio doivent être écrites ensuite avec recKey(storyId, k, id)). */
 export function newVersion(s, storyId, data) {
   const v = { id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), voice: String(data.voice || 'Famille').trim(), pages: data.pages, date: data.date || new Date().toISOString(), from: data.from || '' };
+  // Bruitages placés au mot près pendant l'enregistrement : { page: [ { fx, t } ] } (t en secondes dans la page).
+  const marks = cleanMarks(data.marks);
+  if (marks) v.marks = marks;
   s.voices = s.voices || {};
   s.voices[storyId] = versionsOf(s, storyId).concat([v]);
   return v;
+}
+/** Garde uniquement des repères de bruitage valides. */
+export function cleanMarks(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = {};
+  Object.keys(m).forEach((k) => {
+    const l = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x && typeof x.fx === 'string' && /^[a-z]{2,20}$/.test(x.fx) && isFinite(x.t) && x.t >= 0 && x.t < 900)
+      .map((x) => ({ fx: x.fx, t: Math.round(x.t * 100) / 100 }));
+    if (l.length && /^\d{1,3}$/.test(k)) out[k] = l.slice(0, 8);
+  });
+  return Object.keys(out).length ? out : null;
 }
 /** Version de la même personne déjà présente (pour proposer de la remplacer). */
 export const sameVoice = (s, storyId, voice) => versionsOf(s, storyId).find((v) => v.voice.toLowerCase() === String(voice || '').trim().toLowerCase());
@@ -70,7 +84,7 @@ export function playable(s) {
   const items = [];
   library(s).forEach((st) => st.versions.forEach((v) => items.push({
     key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, world: st.world, title: st.title, animal: st.animal, bg: st.bg,
-    amb: st.amb, ambs: st.ambs, fx: st.fx, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
+    amb: st.amb, ambs: st.ambs, fx: st.fx, marks: v.marks || null, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
   })));
   (s.customStories || []).forEach((c) => items.push({ key: c.id, storyId: c.id, verId: null, kind: 'import', title: c.title, animal: c.animal || 'hibou', bg: c.bg || '#ECE7DD', amb: null, ambs: null, fx: null, minutes: c.minutes || null, pageCount: 1, voice: c.voice || 'Famille' }));
   return items;
@@ -146,67 +160,97 @@ export async function versionBlobs(storyId, ver) {
   return out;
 }
 
+/** L'ambiance en cours à la page i (la dernière qui a changé avant ou à cette page). */
+export function bedAt(item, i) {
+  let t = item.amb || null;
+  Object.keys(item.ambs || {}).map(Number).sort((a, b) => a - b).forEach((k) => { if (k <= i) t = item.ambs[k]; });
+  return t;
+}
+
 /**
  * Joue une histoire (une entrée de playable()). Renvoie un contrôleur { pause, resume, stop, paused }.
- * cb: { onProgress(fraction, page, total), onTime(fractionDeLaPage), onEnd() }
+ * cb: { onProgress(fraction, page, total), onTime(fractionDeLaPage), onFx(nom), onEnd() }
+ * Options de l'entrée (aperçu du studio) : getBlob(i) pour des pages en mémoire, from / to (pages), bare (sans générique).
  */
 export async function playStory(item, settings, cb = {}) {
-  let stopped = false, paused = false, current = null, url = null;
+  let stopped = false, paused = false, current = null, url = null, clearMarks = null;
   const ctl = {
     get paused() { return paused; },
     pause() { paused = true; if (current) current.pause(); },
     resume() { paused = false; if (current) current.play().catch(() => {}); },
-    stop() { stopped = true; stopBed(2); if (current) current.pause(); if (url) URL.revokeObjectURL(url); },
+    stop() { stopped = true; stopBed(2); duckBed(false); if (clearMarks) clearMarks(); if (current) current.pause(); if (url) URL.revokeObjectURL(url); },
   };
+  const cap = settings.sound.cap;
+  const fire = (name) => { let d = 0; try { d = storyFx(name, cap); } catch (e) { d = 0; } if (d && cb.onFx) cb.onFx(name); return d; };
   const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
-  const playBlob = (blob) => new Promise((resolve) => {
+  // Joue une page de voix ; les bruitages placés au mot près partent au bon moment (même après une pause).
+  const playBlob = (blob, marks) => new Promise((resolve) => {
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(blob);
     const a = new Audio(url);
     current = a;
-    a.onended = resolve; a.onerror = resolve;
+    let timers = []; const fired = {};
+    const clear = () => { timers.forEach(clearTimeout); timers = []; };
+    clearMarks = clear;
+    const arm = () => {
+      clear();
+      (marks || []).forEach((m, k) => {
+        if (fired[k]) return;
+        const dt = (m.t - a.currentTime) * 1000;
+        if (dt < -400) { fired[k] = true; return; }
+        timers.push(setTimeout(() => { if (!stopped && !fired[k] && !a.paused) { fired[k] = true; fire(m.fx); } }, Math.max(0, dt)));
+      });
+    };
+    const done = () => { clear(); resolve(); };
+    a.onplaying = arm; a.onpause = clear; a.onseeked = () => { if (!a.paused) arm(); };
+    a.onended = done; a.onerror = done;
     a.ontimeupdate = () => { if (a.duration && cb.onTime) cb.onTime(a.currentTime / a.duration); };
-    a.play().catch(resolve);
+    a.play().catch(done);
   });
 
-  const cap = settings.sound.cap;
   // Générique, bruitages et ambiance font partie de l'histoire : toujours là (sauf pour un son importé).
   const dressed = item.kind !== 'import';
-  const withBed = dressed;
-  if (withBed && item.amb) { try { startBed(item.amb, cap); } catch (e) { /* son indisponible */ } }
+  const intro = dressed && !item.bare;
+  const from = item.from || 0;
+  const to = Math.min(item.pageCount, item.to != null ? item.to : item.pageCount);
 
   (async () => {
+    // Les vrais sons (s'il y en a) sont chargés avant de commencer, sans jamais faire attendre longtemps.
+    if (dressed) { try { await preloadSounds(storySoundNames(item), 3000); } catch (e) { /* sons générés */ } }
+    if (stopped) return;
+    if (dressed) { try { duckBed(false); startBed(bedAt(item, from), cap); } catch (e) { /* son indisponible */ } }
     // Générique Lunoo : l'enfant reconnaît qu'une histoire commence.
-    if (dressed) { let d = 0; try { d = jingle(cap); } catch (e) { d = 0; } await wait(Math.max(0, d - 1)); }
+    if (intro) { let d = 0; try { d = jingle(cap); } catch (e) { d = 0; } await wait(Math.max(0, d - 1)); }
     if (stopped) return;
     if (item.kind === 'import') {
       const blob = await audio.get(impKey(item.storyId));
       if (blob && !stopped) { cb.onProgress && cb.onProgress(0, 1, 1); await playBlob(blob); }
     } else {
       const total = item.pageCount;
-      for (let i = 0; i < total && !stopped; i++) {
+      for (let i = from; i < to && !stopped; i++) {
         cb.onProgress && cb.onProgress(i / total, i + 1, total);
         // Changement de décor sonore au fil de l'histoire (la forêt, puis le lac…).
-        if (withBed && item.ambs && item.ambs[i]) { try { startBed(item.ambs[i], cap); } catch (e) { /* rien */ } }
-        // Bruitage au début de la page, puis la voix démarre pendant qu'il s'éteint.
-        const fxName = dressed && item.fx && item.fx[i];
-        if (fxName) { let d = 0; try { d = storyFx(fxName, cap); } catch (e) { d = 0; } if (d) await wait(d * 0.7); }
+        if (dressed && i > from && item.ambs && item.ambs[i]) { try { startBed(item.ambs[i], cap); } catch (e) { /* rien */ } }
+        const marks = dressed && item.marks && item.marks[i] && item.marks[i].length ? item.marks[i] : null;
+        // Sans repère placé par le conteur : le bruitage ouvre la page, puis la voix démarre pendant qu'il s'éteint.
+        const fxName = dressed && !marks && item.fx && item.fx[i];
+        if (fxName) { const d = fire(fxName); if (d) await wait(d * 0.7); }
         if (stopped) break;
-        const blob = await audio.get(recKey(item.storyId, i, item.verId));
+        const blob = item.getBlob ? await item.getBlob(i) : await audio.get(recKey(item.storyId, i, item.verId));
         if (stopped) break;
-        if (blob) await playBlob(blob);
+        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks); if (dressed) duckBed(false); }
         while (paused && !stopped) await wait(0.3);
-        if (!stopped) await wait(1.1);
+        if (!stopped && i < to - 1) await wait(1.1);
       }
     }
-    if (!stopped && dressed) {
+    if (!stopped && intro && to >= item.pageCount) {
       stopBed(6);
       let d = 0;
       try { d = outro(cap); } catch (e) { d = 0; }
       cb.onProgress && cb.onProgress(1, 0, 0);
       await wait(d);
     }
-    if (!stopped) { stopBed(4); cb.onProgress && cb.onProgress(1, 0, 0); cb.onEnd && cb.onEnd(); }
+    if (!stopped) { stopBed(intro ? 4 : 2.5); cb.onProgress && cb.onProgress(1, 0, 0); cb.onEnd && cb.onEnd(); }
   })();
   return ctl;
 }

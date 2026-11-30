@@ -13,7 +13,7 @@ import { animalSVG, icon, moonSVG } from './animal.js';
 import { audio } from './store.js';
 import { recKey, newVersion, sameVoice, removeVersion, library } from './narrator.js';
 import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
-import { audioContext } from './sound.js';
+import { masterTake } from './master.js';
 import { parentLayout, toast, confirmBox } from './ui.js';
 import { relayOn, newBox, listBox, fetchItem, deleteItem, closeBox, sendToBox } from './boite.js';
 
@@ -60,38 +60,18 @@ function dataUrlToBlob(dataUrl) {
   return new Blob([bytes], { type });
 }
 
-// Les vieux iPad ne lisent pas le WebM (Android, Chrome) : on convertit en WAV mono 22 kHz.
-// L'AAC/MP4 d'un iPhone est gardé tel quel (plus léger, lu partout).
-function needsWav(blob) { return !(isApple() && /mp4|aac|mpeg/.test(blob.type)); }
-
-async function toWav(blob) {
-  const ac = audioContext();
-  const data = await new Response(blob).arrayBuffer();
-  const decoded = await new Promise((resolve, reject) => ac.decodeAudioData(data, resolve, reject));
-  const rate = 22050;
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const off = new OAC(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
-  const src = off.createBufferSource();
-  src.buffer = decoded; src.connect(off.destination); src.start(0);
-  const out = await off.startRendering();
-  const pcm = out.getChannelData(0);
-  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
-  const str = (o, s) => { for (let k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
-  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE');
-  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
-  for (let k = 0; k < pcm.length; k++) { const x = Math.max(-1, Math.min(1, pcm[k])); v.setInt16(44 + k * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
-  return new Blob([buf], { type: 'audio/wav' });
+// Les pages sortent du studio déjà « masterisées » en MP3 (lu partout, même par les vieux iPad).
+// Si une page n'a pas pu l'être (rare), on retente ici ; à défaut, on garde le son d'origine.
+async function finalPage(blob) {
+  if (/mpeg|wav/.test(blob.type)) return blob;
+  try { return (await masterTake(blob)).blob; } catch (e) { return blob; }
 }
 
-async function buildVoiceFile(story, voice, childName, takes) {
+async function buildVoiceFile(story, voice, childName, takes, marks) {
   const pages = [];
-  for (let k = 0; k < takes.length; k++) {
-    const b = needsWav(takes[k]) ? await toWav(takes[k]) : takes[k];
-    pages.push(await blobToDataUrl(b));
-  }
+  for (let k = 0; k < takes.length; k++) pages.push(await blobToDataUrl(await finalPage(takes[k])));
   const data = { app: 'lunoo', kind: FILE_KIND, version: 1, date: new Date().toISOString(), storyId: story.id, title: storyPage(story.title, { name: childName }), voice, child: childName, pages };
+  if (marks && Object.keys(marks).length) data.marks = marks; // bruitages placés au mot près
   const name = `Lunoo - ${slug(voice) || 'voix'} - ${slug(storyPage(story.title, { name: childName }))}.txt`;
   const text = JSON.stringify(data);
   return { text, file: new File([text], name, { type: 'text/plain' }), meta: { voice, storyId: story.id, title: data.title, pages: pages.length, date: data.date } };
@@ -114,7 +94,7 @@ export async function importVoiceText(text) {
   // Une même histoire peut avoir plusieurs voix ; seule la même personne remplace sa version précédente.
   const old = sameVoice(ctx.s, story.id, voice);
   if (old && !(await confirmBox(`${voice} a déjà raconté « ${title} ». Remplacer l’ancien enregistrement par celui-ci ?`, 'Remplacer'))) return null;
-  const v = newVersion(ctx.s, story.id, { voice, pages: data.pages.length, date: data.date, from: 'proche' });
+  const v = newVersion(ctx.s, story.id, { voice, pages: data.pages.length, date: data.date, from: 'proche', marks: data.marks });
   for (let k = 0; k < data.pages.length; k++) await audio.set(recKey(story.id, k, v.id), dataUrlToBlob(data.pages[k]));
   if (old) await removeVersion(ctx.s, story.id, old.id);
   await save();
@@ -424,13 +404,14 @@ ctx.screens['rv-hello'] = {
         ${one ? `Vous allez lui lire « ${esc(one)} ».` : (chosen.length > 1 ? `On vous propose ${chosen.length} histoires : vous choisirez celle que vous voulez lire.` : 'Vous allez choisir une histoire et la lire à voix haute.')}</p>
       <div class="rv-how">
         <span>${icon(ICONS.mic, 20)} Vous lisez une page à la fois, à voix douce, comme au bord du lit.</span>
-        <span>${icon(ICONS.play, 20)} Vous pouvez vous réécouter et recommencer une page.</span>
+        <span>${icon(ICONS.music, 20)} La musique de l’histoire vous accompagne, et vous placez les bruitages d’un doigt.</span>
+        <span>${icon(ICONS.play, 20)} Vous écoutez le rendu, exactement comme ${child} l’entendra, et refaites une page si besoin.</span>
         <span>${icon(ICONS.upload, 20)} À la fin, vous touchez « Envoyer ». C’est tout.</span>
       </div>
       <label class="label" for="rv-voice">${r.invited ? 'Votre nom sur l’histoire' : `Comment ${child} vous appelle ?`}</label>
       <input id="rv-voice" class="input" type="text" maxlength="30" placeholder="Mamie, Papi, Tonton…" value="${esc(r.voice || r.invited || '')}" autocomplete="off">
       <button type="button" class="btn primary xl" data-act="rv-hello-next">${one ? 'Commencer la lecture' : 'Continuer'}</button>
-      <span class="muted small">Conseil : un endroit calme, le téléphone à une main de votre bouche. ${hasBox() ? 'Votre voix est chiffrée sur ce téléphone : seule la tablette de ' + child + ' pourra l’écouter.' : ''}</span>
+      <span class="muted small">Conseil : un endroit calme, le téléphone à une main de votre bouche, et des écouteurs si vous en avez. ${hasBox() ? 'Votre voix est chiffrée sur ce téléphone : seule la tablette de ' + child + ' pourra l’écouter.' : ''}</span>
     </div></div>`;
   },
 };
@@ -521,7 +502,7 @@ ctx.screens['rv-send'] = {
     if (hasBox()) { if (!sent) upload(); return; }
     if (sendFile) return ready();
     try {
-      sendFile = await buildVoiceFile(ctx.remote.story, ctx.remote.voice, ctx.remote.child, ctx.remote.takes);
+      sendFile = await buildVoiceFile(ctx.remote.story, ctx.remote.voice, ctx.remote.child, ctx.remote.takes, ctx.remote.marks);
       ready();
     } catch (e) {
       const b = document.getElementById('rv-share');
@@ -549,7 +530,7 @@ async function upload() {
   const fail = document.getElementById('rv-fail');
   if (fail) fail.hidden = true;
   try {
-    if (!sendFile) sendFile = await buildVoiceFile(ctx.remote.story, ctx.remote.voice, ctx.remote.child, ctx.remote.takes);
+    if (!sendFile) sendFile = await buildVoiceFile(ctx.remote.story, ctx.remote.voice, ctx.remote.child, ctx.remote.takes, ctx.remote.marks);
     status('Envoi en cours…');
     await sendToBox(ctx.remote.box, ctx.remote.key, sendFile.text, sendFile.meta, (p) => {
       const b = bar(); if (b) b.style.width = Math.round(p * 100) + '%';
@@ -582,14 +563,14 @@ ctx.actions['rv-download'] = () => {
   toast('Fichier téléchargé : envoyez-le au parent par message ou mail.');
 };
 ctx.actions['rv-again'] = () => {
-  sendFile = null; sent = false; ctx.remote.takes = null; ctx.remote.story = null;
+  sendFile = null; sent = false; ctx.remote.takes = null; ctx.remote.marks = null; ctx.remote.story = null;
   if (ctx.remote.boxSaved) ctx.remote.box = ctx.remote.boxSaved; // après un envoi « par fichier », on revient à la boîte
   go('rv-pick');
 };
 
 /** Appelé par le studio quand l'histoire est finie en mode enregistreur. */
-export function remoteStudioDone(story, takes) {
-  ctx.remote.story = story; ctx.remote.takes = takes; sendFile = null; sent = false;
+export function remoteStudioDone(story, takes, marks) {
+  ctx.remote.story = story; ctx.remote.takes = takes; ctx.remote.marks = marks || null; sendFile = null; sent = false;
   go('rv-send');
 }
 

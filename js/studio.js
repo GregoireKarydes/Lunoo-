@@ -1,20 +1,55 @@
-// Studio voix : enregistrer une histoire page par page avec sa propre voix.
+// Studio voix : enregistrer une histoire page par page, avec la musique de l'histoire et ses bruitages.
+// Pensé pour un proche qui ne connaît pas l'appli (même mamie) : un tutoriel court, un gros bouton rouge,
+// un compte à rebours, la musique qui démarre avec vous, des petites images à toucher pour placer les bruitages,
+// un son nettoyé automatiquement et un conseil après chaque page. On écoute le rendu final avant d'envoyer.
 import { ctx, esc, go, save } from './ctx.js';
 import { BUILTIN_STORIES, storyPage, ICONS } from './data.js';
-import { icon } from './animal.js';
+import { icon, animalSVG } from './animal.js';
 import { audio } from './store.js';
-import { recKey, newVersion, sameVoice, removeVersion } from './narrator.js';
-import { audioContext } from './sound.js';
+import { recKey, newVersion, sameVoice, removeVersion, playStory, bedAt } from './narrator.js';
+import { audioContext, startBed, stopBed, duckBed, storyFx, preloadSounds, storySoundNames } from './sound.js';
+import { masterTake, loadLame } from './master.js';
+import { fxInfo, fxPosition, charactersOn, cuesFor, wordCount, coach } from './studio-help.js';
 import { toast, ask, confirmBox } from './ui.js';
 import { isApple, remoteStudioDone } from './voix.js';
 
-let st = null; // { story, page, takes: Blob[], voice, stream, rec, chunks, analyser, raf, recording, startAt, audioEl }
+// st : { story, page, takes[], marks[] (repères par page), coach[], voice, stream, analyser, rec, chunks,
+//        recording, paused, counting, busy, elapsed, segStart, pending[], raf, audioEl, tutoDone }
+let st = null;
+let preview = null; // aperçu du rendu en cours { ctl, el }
+const TUTO_KEY = 'lunoo-studio-tuto';
+const BED_CAP = 40;
 
 function pickMime() {
-  // Sur Apple, le MP4 (AAC) est lu par toutes les tablettes, même les vieux iPad.
+  // Sur Apple, le MP4 (AAC) ; ailleurs le WebM. La prise est ensuite convertie en MP3 par le mastering.
   const types = isApple() ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
   for (const t of types) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
   return '';
+}
+const canPause = () => !!(window.MediaRecorder && MediaRecorder.prototype && MediaRecorder.prototype.pause);
+const tutoSeen = () => { try { return localStorage.getItem(TUTO_KEY) === '1'; } catch (e) { return false; } };
+const setTutoSeen = () => { try { localStorage.setItem(TUTO_KEY, '1'); } catch (e) { /* rien */ } };
+
+/** Les repères au format stocké : { page: [ {fx, t} ] }. */
+function marksObj() {
+  const out = {};
+  (st.marks || []).forEach((l, k) => { if (l && l.length) out[k] = l; });
+  return out;
+}
+/** Temps écoulé dans la prise en cours (ms), pauses déduites. */
+const recTime = () => (st.elapsed || 0) + (st.recording && !st.paused ? Date.now() - st.segStart : 0);
+const pageBed = () => bedAt(st.story, st.page);
+
+function textHtml(text, i, cls) {
+  const child = ctx.s.child;
+  const name = esc(child.name);
+  const hl = (t) => (name ? esc(t).split(name).join(`<mark class="m-name">${name}</mark>`) : esc(t));
+  const fx = cls === 'cur' && st.story.fx && st.story.fx[i];
+  if (!fx) return `<p class="${cls}">${hl(text)}</p>`;
+  const pos = fxPosition(text, fx), info = fxInfo(fx);
+  const set = (st.recording || st.counting ? st.pending : st.marks[i] || []).some((m) => m.fx === fx);
+  const btn = `<button type="button" class="fx-mark ${set ? 'set' : ''}" data-act="studio-fx" data-v="${fx}" aria-label="Bruitage ${esc(info.label)}"><span>${info.e}</span><i>${esc(info.label)}</i></button>`;
+  return `<p class="${cls}">${hl(text.slice(0, pos))}${pos ? ' ' : ''}${btn}${pos ? '' : ' '}${hl(text.slice(pos))}</p>`;
 }
 
 ctx.screens['p-studio'] = {
@@ -24,57 +59,75 @@ ctx.screens['p-studio'] = {
     const only = ctx.remote && (ctx.remote.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
     if (story && only && only.length && only.indexOf(story.id) < 0) story = null;
     if (!story) return '<div class="screen"></div>';
-    if (!st || st.story.id !== story.id) st = { story, page: 0, takes: [], voice: ctx.remote ? ctx.remote.voice : '' };
-    const pages = story.pages, i = st.page, child = ctx.s.child;
-    const hl = (t) => esc(storyPage(t, child))
-      .replace(new RegExp(esc(child.name), 'g'), `<mark class="m-name">${esc(child.name)}</mark>`);
-    const done = st.takes.filter(Boolean).length;
+    if (!st || st.story.id !== story.id) st = { story, page: 0, takes: [], marks: [], coach: [], pending: [], voice: ctx.remote ? ctx.remote.voice : '' };
+    const child = ctx.s.child;
+    const pages = story.pages.map((t) => storyPage(t, child)), i = st.page;
+    const done = st.takes.filter(Boolean).length, all = done === pages.length;
+    const cues = cuesFor(pages, i), chars = charactersOn(pages[i]);
+    const tips = st.coach[i] || [];
+    const fx = story.fx && story.fx[i];
+    const status = st.busy ? 'Préparation du son…' : st.counting ? 'Prêt ?' : st.recording ? (st.paused ? 'En pause' : '● Enregistrement…') : (st.takes[i] ? 'Page enregistrée' : 'Prêt');
     return `<div class="screen studio">
       <div class="studio-top">
         <button type="button" class="round-btn dark" data-act="studio-close" aria-label="Fermer le studio">${icon(ICONS.close, 22)}</button>
         <div class="grow"><span class="studio-kicker">Studio voix</span><span class="studio-title">${esc(storyPage(story.title, child))}</span></div>
         <button type="button" class="pill" data-act="studio-voice">${icon(ICONS.user, 18)}Voix : ${esc(st.voice || 'à préciser')}</button>
-        <span class="pill" id="mic-state"><span class="dot-live"></span>Micro</span>
+        <button type="button" class="pill" data-act="studio-tuto" aria-label="Comment faire ?">?</button>
       </div>
       <div class="studio-main">
         <div class="pages" aria-label="Pages de l'histoire">
           <span class="muted-light small">${done} sur ${pages.length} faites</span>
           ${pages.map((_, k) => `<button type="button" class="page-btn ${k === i ? 'cur' : ''}" data-act="studio-page" data-v="${k}"><span>Page ${k + 1}</span><span class="${st.takes[k] ? 'ok' : ''}">${st.takes[k] ? '✓' : (k === i ? '●' : '—')}</span></button>`).join('')}
+          <button type="button" class="btn studio-ghost sm" data-act="studio-preview" data-v="all" ${all ? '' : 'disabled'}>${icon(ICONS.play, 18)}Toute l’histoire</button>
         </div>
         <div class="prompter">
-          ${i > 0 ? `<p class="prev">${hl(pages[i - 1])}</p>` : ''}
-          <p class="cur">${hl(pages[i])}</p>
-          <span class="muted-light small">Astuce : lisez lentement, à voix basse, comme au bord du lit.</span>
+          ${cues.length ? `<div class="cues">${cues.map((c) => `<span class="cue">${esc(c)}</span>`).join('')}</div>` : ''}
+          ${i > 0 ? textHtml(pages[i - 1], i - 1, 'prev') : ''}
+          ${textHtml(pages[i], i, 'cur')}
+          <div class="countdown" id="countdown" hidden></div>
+          ${chars.length ? `<div class="chars">${chars.map((c) => `<span><b>${esc(c.name)}</b> · ${esc(c.tip)}</span>`).join('')}</div>` : ''}
+          ${fx && !st.takes[i] && !st.recording ? `<span class="muted-light small">Touchez ${fxInfo(fx).e} quand vous lisez le mot, pendant l’enregistrement : le bruitage partira à ce moment-là.</span>` : ''}
         </div>
         <div class="vu" aria-label="Niveau du micro"><span class="muted-light tiny">Niveau</span><div class="vu-bars" id="vu">${Array.from({ length: 12 }, () => '<span></span>').join('')}</div></div>
       </div>
       <div class="studio-bottom">
+        ${tips.length && !st.recording && !st.busy ? `<div class="coach">${tips.map((t) => `<span class="tip ${t.k}">${t.k === 'ok' ? '★ ' : ''}${esc(t.t)}</span>`).join('')}
+            <span class="grow"></span>
+            <button type="button" class="link-btn small light" data-act="studio-rec">Refaire la page</button></div>` : ''}
         <canvas id="wave" class="wave" height="54" aria-hidden="true"></canvas>
         <div class="transport">
-          <span class="timer" id="timer">0:00</span>
-          <span class="rec-status" id="rec-status">${st.takes[i] ? 'Page enregistrée' : 'Prêt'}</span>
+          <span class="timer" id="timer">${fmt(recTime())}</span>
+          <span class="rec-status ${st.recording && !st.paused ? 'live' : ''}" id="rec-status">${status}</span>
           <span class="grow"></span>
-          <button type="button" class="btn studio-ghost" data-act="studio-listen" ${st.takes[i] ? '' : 'disabled'}>${icon(ICONS.play, 20)}Réécouter</button>
-          <button type="button" class="rec-btn" id="rec-btn" data-act="studio-rec" aria-label="Enregistrer"><span></span></button>
+          <button type="button" class="btn studio-ghost" data-act="studio-preview" data-v="page" ${st.takes[i] && !st.recording && !st.busy ? '' : 'disabled'}>${icon(ICONS.play, 20)}Écouter</button>
+          <button type="button" class="pause-btn" id="pause-btn" data-act="studio-pause" aria-label="${st.paused ? 'Reprendre' : 'Pause'}" ${st.recording && canPause() ? '' : 'hidden'}>${icon(st.paused ? ICONS.play : ICONS.pause, 26)}</button>
+          <button type="button" class="rec-btn ${st.recording || st.counting ? 'on' : ''}" id="rec-btn" data-act="studio-rec" aria-label="${st.recording ? 'Arrêter' : 'Enregistrer'}" ${st.busy ? 'disabled' : ''}><span></span></button>
           ${i < pages.length - 1
-            ? `<button type="button" class="btn primary" data-act="studio-next" ${st.takes[i] ? '' : 'disabled'}>Page suivante</button>`
-            : `<button type="button" class="btn primary" data-act="studio-save" ${done === pages.length ? '' : 'disabled'}>Terminer</button>`}
+            ? `<button type="button" class="btn primary" data-act="studio-next" ${st.takes[i] && !st.recording && !st.busy ? '' : 'disabled'}>Page suivante</button>`
+            : `<button type="button" class="btn primary" data-act="studio-save" ${all && !st.recording && !st.busy ? '' : 'disabled'}>${ctx.remote ? 'Envoyer' : 'Terminer'}</button>`}
         </div>
       </div>
     </div>`;
   },
   async mount() {
     if (!st) return;
-    if (!st.voice) setTimeout(() => ctx.actions['studio-voice'](), 300);
+    // Le mastering et les vrais sons se préparent en fond, pendant qu'on lit le tutoriel.
+    loadLame();
+    preloadSounds(storySoundNames(st.story), 8000);
+    if (!st.tutoDone) {
+      st.tutoDone = true;
+      if (!tutoSeen()) openTuto(() => { if (!st.voice) ctx.actions['studio-voice'](); });
+      else if (!st.voice) setTimeout(() => ctx.actions['studio-voice'](), 300);
+    }
     if (!st.stream) {
       try {
         st.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       } catch (e) {
-        const m = document.getElementById('mic-state'); if (m) m.textContent = 'Micro refusé';
         toast('Autorisez le micro dans les réglages du navigateur pour enregistrer.');
         return;
       }
     }
+    if (!st || !st.stream) return;
     if (!st.analyser) {
       const ac = audioContext();
       const src = ac.createMediaStreamSource(st.stream);
@@ -83,12 +136,15 @@ ctx.screens['p-studio'] = {
     }
     drawLoop();
   },
-  unmount() { cancelAnimationFrame(st && st.raf); },
+  unmount() { if (st) cancelAnimationFrame(st.raf); },
 };
+
+const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 const levels = [];
 function drawLoop() {
   const an = st && st.analyser; if (!an) return;
+  cancelAnimationFrame(st.raf);
   const data = new Uint8Array(an.fftSize);
   const vu = document.querySelectorAll('#vu span');
   const cv = document.getElementById('wave');
@@ -97,16 +153,12 @@ function drawLoop() {
   const g = cv.getContext('2d');
   cv.width = cv.clientWidth * (window.devicePixelRatio || 1);
   const loop = () => {
-    if (!document.getElementById('wave')) return;
+    if (!st || !document.getElementById('wave')) return;
     an.getByteTimeDomainData(data);
-    let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v - 128) / 128);
+    let peak = 0; for (let k = 0; k < data.length; k++) peak = Math.max(peak, Math.abs(data[k] - 128) / 128);
     const lvl = Math.min(12, Math.round(peak * 24));
     vu.forEach((b, k) => { b.className = k < lvl ? (k > 9 ? 'r' : k > 7 ? 'y' : 'g') : ''; });
-    if (st.recording) {
-      levels.push(peak);
-      const s = Math.floor((Date.now() - st.startAt) / 1000);
-      timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    }
+    if (st.recording && !st.paused) { levels.push(peak); timer.textContent = fmt(recTime()); }
     const w = cv.width, h = cv.height, n = 120, bw = w / n;
     g.clearRect(0, 0, w, h);
     const recent = levels.slice(-n);
@@ -120,57 +172,221 @@ function drawLoop() {
   loop();
 }
 
-function setRecUI(on) {
-  const b = document.getElementById('rec-btn'), s = document.getElementById('rec-status');
-  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Arrêter l’enregistrement' : 'Enregistrer'); }
-  if (s) { s.textContent = on ? '● Enregistrement…' : 'En pause'; s.classList.toggle('live', on); }
-}
+const redraw = () => { if (st) go('p-studio', { id: st.story.id }); };
+
+// ---------- Enregistrement : compte à rebours, musique, pause, arrêt ----------
 
 ctx.actions['studio-rec'] = () => {
-  if (!st || !st.stream) { toast('Le micro n’est pas disponible.'); return; }
+  if (!st || st.busy) return;
+  if (st.counting) { // second appui pendant le compte à rebours : on annule
+    clearTimeout(st.countTimer); st.counting = false; stopBed(0.6); redraw(); return;
+  }
   if (st.recording) { st.rec.stop(); return; }
-  if (!window.MediaRecorder) { toast('Cette tablette ne peut pas enregistrer : passez par Histoires › Voix d’un proche.'); return; }
+  if (!st.stream) { toast('Le micro n’est pas disponible : autorisez-le dans les réglages du navigateur.'); return; }
+  if (!window.MediaRecorder) { toast('Cet appareil ne peut pas enregistrer : utilisez plutôt un téléphone récent.'); return; }
+  stopPreview();
+  st.pending = []; st.coach[st.page] = null;
+  // La musique de l'histoire démarre avec le compte à rebours, puis s'efface sous la voix.
+  try { duckBed(false); startBed(pageBed(), BED_CAP, 1.2); } catch (e) { /* sans musique */ }
+  st.counting = true;
+  redraw();
+  let n = 3;
+  const tick = () => {
+    const el = document.getElementById('countdown');
+    if (!st || !st.counting) return;
+    if (n === 0) { if (el) el.hidden = true; startRecorder(); return; }
+    if (el) { el.hidden = false; el.textContent = n; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    n -= 1; st.countTimer = setTimeout(tick, 900);
+  };
+  tick();
+};
+
+function startRecorder() {
+  st.counting = false;
   levels.length = 0;
   const mime = pickMime();
   st.rec = new MediaRecorder(st.stream, mime ? { mimeType: mime } : undefined);
   st.chunks = [];
   st.rec.ondataavailable = (e) => { if (e.data.size) st.chunks.push(e.data); };
-  st.rec.onstop = () => {
-    st.recording = false;
-    st.takes[st.page] = new Blob(st.chunks, { type: st.rec.mimeType || 'audio/webm' });
-    setRecUI(false);
-    go('p-studio', { id: st.story.id });
-  };
+  st.rec.onstop = onStop;
   st.rec.start();
-  st.recording = true; st.startAt = Date.now();
-  setRecUI(true);
+  st.recording = true; st.paused = false; st.elapsed = 0; st.segStart = Date.now();
+  duckBed(true);
+  redraw();
+}
+
+ctx.actions['studio-pause'] = () => {
+  if (!st || !st.recording || !canPause()) return;
+  if (!st.paused) {
+    st.rec.pause(); st.elapsed = recTime(); st.paused = true;
+    stopBed(0.6); // la musique s'arrête avec vous…
+  } else {
+    st.rec.resume(); st.paused = false; st.segStart = Date.now();
+    try { duckBed(true); startBed(pageBed(), BED_CAP, 0.8); } catch (e) { /* rien */ } // …et repart avec vous
+  }
+  redraw();
 };
 
-ctx.actions['studio-listen'] = () => {
-  const blob = st && st.takes[st.page]; if (!blob) return;
-  if (st.audioEl) st.audioEl.pause();
-  st.audioEl = new Audio(URL.createObjectURL(blob));
-  st.audioEl.play();
+async function onStop() {
+  const page = st.page, raw = new Blob(st.chunks, { type: (st.rec && st.rec.mimeType) || 'audio/webm' });
+  const pending = st.pending.slice();
+  st.elapsed = recTime(); st.recording = false; st.paused = false;
+  stopBed(1.5); duckBed(false);
+  st.busy = true; redraw();
+  const words = wordCount(storyPage(st.story.pages[page], ctx.s.child));
+  try {
+    // Mastering : silences coupés, voix nettoyée, volume régulier, MP3 léger. Les repères suivent la coupe.
+    const m = await masterTake(raw);
+    if (!st) return;
+    st.takes[page] = m.blob;
+    st.marks[page] = pending.map((x) => ({ fx: x.fx, t: Math.max(0, Math.round((x.t - m.trim) * 100) / 100) }));
+    st.coach[page] = coach(m.info, words);
+  } catch (e) {
+    if (!st) return;
+    st.takes[page] = raw; st.marks[page] = pending; st.coach[page] = null;
+  }
+  st.busy = false;
+  redraw();
+}
+
+// Toucher une petite image : pendant l'enregistrement, on note le moment ; sinon, on écoute le bruitage.
+ctx.actions['studio-fx'] = (b) => {
+  if (!st) return;
+  const name = b.dataset.v;
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if (st.recording && !st.paused) {
+    st.pending = st.pending.filter((m) => m.fx !== name).concat([{ fx: name, t: recTime() / 1000 }]);
+    b.classList.add('set');
+    return; // pas de son pendant l'enregistrement : il serait capté par le micro
+  }
+  if (st.counting) return;
+  try { storyFx(name, BED_CAP); } catch (e) { /* rien */ }
 };
-ctx.actions['studio-page'] = (b) => { if (st.recording) return; st.page = Number(b.dataset.v); go('p-studio', { id: st.story.id }); };
-ctx.actions['studio-next'] = () => { if (st.recording) return; st.page = Math.min(st.story.pages.length - 1, st.page + 1); go('p-studio', { id: st.story.id }); };
+
+// ---------- Aperçu : la page (ou toute l'histoire) comme l'enfant l'entendra ----------
+
+ctx.actions['studio-preview'] = (b) => {
+  if (!st || st.recording || st.busy) return;
+  const allStory = b.dataset.v === 'all';
+  const from = allStory ? 0 : st.page;
+  const item = {
+    kind: 'builtin', storyId: st.story.id, amb: st.story.amb || null, ambs: st.story.ambs || null, fx: st.story.fx || null,
+    marks: marksObj(), pageCount: st.story.pages.length, getBlob: (k) => st && st.takes[k],
+    from, to: allStory ? st.story.pages.length : from + 1, bare: !allStory,
+  };
+  openPreview(item, allStory);
+};
+
+function openPreview(item, allStory) {
+  stopPreview();
+  const story = st.story, child = ctx.s.child;
+  const el = document.createElement('div');
+  el.className = 'studio-preview';
+  el.innerHTML = `<div class="sp-card">
+    <span class="studio-kicker">${allStory ? 'Toute l’histoire' : `Page ${item.from + 1}`} · comme ${esc(child.name || 'l’enfant')} l’entendra</span>
+    <div class="sp-art" style="background:${esc(story.bg || '#2E2850')}">${animalSVG(story.animal || 'hibou', { size: 220, cls: 'breathe' })}<div class="sp-fx" id="sp-fx"></div></div>
+    <p class="sp-text" id="sp-text"></p>
+    <div class="sp-bar"><span id="sp-bar"></span></div>
+    <div class="row gap center">
+      <button type="button" class="btn studio-ghost" data-act="studio-preview-toggle" id="sp-toggle">${icon(ICONS.pause, 20)}Pause</button>
+      <button type="button" class="btn primary" data-act="studio-preview-close" id="sp-close">Fermer</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  const textEl = el.querySelector('#sp-text'), bar = el.querySelector('#sp-bar'), fxEl = el.querySelector('#sp-fx');
+  const showPage = (k) => { textEl.textContent = storyPage(story.pages[k] || '', child); };
+  showPage(item.from);
+  preview = { el, ctl: null };
+  playStory(item, ctx.s.sound ? ctx.s : { sound: { cap: BED_CAP } }, {
+    onProgress: (f, page) => { if (page) showPage(page - 1); if (allStory) bar.style.width = Math.round(f * 100) + '%'; },
+    onTime: (f) => { if (!allStory) bar.style.width = Math.round(f * 100) + '%'; },
+    onFx: (name) => {
+      const info = fxInfo(name), pop = document.createElement('span');
+      pop.className = 'sp-pop'; pop.innerHTML = `${info.e}<i>${esc(info.label)}</i>`;
+      fxEl.appendChild(pop); setTimeout(() => pop.remove(), 2600);
+    },
+    onEnd: () => {
+      bar.style.width = '100%';
+      const t = el.querySelector('#sp-toggle'); if (t) t.hidden = true;
+      const c = el.querySelector('#sp-close');
+      if (c && !allStory && st && st.page < st.story.pages.length - 1 && st.takes[st.page]) { c.textContent = 'Page suivante'; c.dataset.act = 'studio-preview-next'; }
+    },
+  }).then((ctl) => { if (preview && preview.el === el) preview.ctl = ctl; else ctl.stop(); });
+}
+function stopPreview() {
+  if (!preview) return;
+  if (preview.ctl) preview.ctl.stop();
+  preview.el.remove();
+  preview = null;
+}
+ctx.actions['studio-preview-toggle'] = (b) => {
+  if (!preview || !preview.ctl) return;
+  if (preview.ctl.paused) { preview.ctl.resume(); b.innerHTML = `${icon(ICONS.pause, 20)}Pause`; } else { preview.ctl.pause(); b.innerHTML = `${icon(ICONS.play, 20)}Reprendre`; }
+};
+ctx.actions['studio-preview-close'] = () => stopPreview();
+ctx.actions['studio-preview-next'] = () => { stopPreview(); ctx.actions['studio-next'](); };
+
+// ---------- Tutoriel pour le conteur ----------
+
+function tutoSteps() {
+  const child = esc(ctx.s.child.name || 'l’enfant');
+  return [
+    { e: '🛋️', t: 'Installez-vous', d: 'Un coin calme, le téléphone à une main de votre bouche. Avec des écouteurs, c’est encore mieux : vous entendez la musique de l’histoire sans qu’elle s’enregistre.' },
+    { e: '🔴', t: 'Appuyez sur le rond rouge', d: 'Après 3, 2, 1, la musique de l’histoire démarre : lisez la page à voix haute, doucement, comme au bord du lit. Appuyez de nouveau pour arrêter. Besoin de souffler ? Le bouton pause arrête aussi la musique.' },
+    { e: '🦉', t: 'Touchez les petites images', d: `Dans le texte, une petite image suit certains mots. Touchez-la quand vous lisez ce mot : le bruitage partira à ce moment-là pour ${child}.` },
+    { e: '🎧', t: 'Écoutez, puis envoyez', d: `Votre voix est nettoyée toute seule. Écoutez la page avec la musique et les bruitages, recommencez si vous voulez, puis page suivante. À la fin, tout part en un appui chez ${child}.` },
+  ];
+}
+function openTuto(onDone) {
+  const steps = tutoSteps();
+  let k = 0;
+  const el = document.createElement('div');
+  el.className = 'studio-tuto';
+  const draw = () => {
+    const s = steps[k];
+    el.innerHTML = `<div class="st-card">
+      <div class="st-emoji">${s.e}</div>
+      <h2>${s.t}</h2>
+      <p>${s.d}</p>
+      <div class="st-dots">${steps.map((_, j) => `<span class="${j === k ? 'on' : ''}"></span>`).join('')}</div>
+      <button type="button" class="btn primary xl" data-tuto="next">${k < steps.length - 1 ? 'Suivant' : 'C’est parti !'}</button>
+      ${k < steps.length - 1 ? '<button type="button" class="link-btn small light" data-tuto="skip">Passer</button>' : ''}
+    </div>`;
+  };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tuto]'); if (!b) return;
+    if (b.dataset.tuto === 'next' && k < steps.length - 1) { k += 1; draw(); return; }
+    el.remove(); setTutoSeen(); if (onDone) onDone();
+  });
+  draw();
+  document.body.appendChild(el);
+}
+ctx.actions['studio-tuto'] = () => { if (st && !st.recording) openTuto(null); };
+
+// ---------- Navigation, voix, fin ----------
+
+ctx.actions['studio-page'] = (b) => { if (!st || st.recording || st.counting || st.busy) return; stopPreview(); st.page = Number(b.dataset.v); redraw(); };
+ctx.actions['studio-next'] = () => { if (!st || st.recording || st.counting || st.busy) return; stopPreview(); st.page = Math.min(st.story.pages.length - 1, st.page + 1); st.elapsed = 0; redraw(); };
 ctx.actions['studio-voice'] = async () => {
-  const v = await ask('Qui raconte cette histoire ?', st.voice || '', 'Maman, Papa, Mamie…');
-  if (v) { st.voice = v; go('p-studio', { id: st.story.id }); }
+  if (!st) return;
+  const v = await ask('Qui raconte cette histoire ?', st.voice || '', 'Mamie, Papa, Tonton…');
+  if (v && st) { st.voice = v; redraw(); }
 };
 ctx.actions['studio-save'] = async () => {
+  if (!st || st.recording || st.busy) return;
+  stopPreview();
   if (ctx.remote) {
-    const story = st.story, takes = st.takes.slice();
+    const story = st.story, takes = st.takes.slice(), marks = marksObj();
     ctx.remote.voice = st.voice || ctx.remote.voice;
     stopStudio();
-    remoteStudioDone(story, takes);
+    remoteStudioDone(story, takes, marks);
     return;
   }
   const id = st.story.id, voice = st.voice || 'Famille';
   // Une même histoire peut avoir plusieurs voix ; la même personne remplace son enregistrement précédent.
   const old = sameVoice(ctx.s, id, voice);
   if (old && !(await confirmBox(`${voice} a déjà enregistré cette histoire. Remplacer l’ancien enregistrement ?`, 'Remplacer'))) return;
-  const v = newVersion(ctx.s, id, { voice, pages: st.story.pages.length, from: 'tablette' });
+  const v = newVersion(ctx.s, id, { voice, pages: st.story.pages.length, from: 'tablette', marks: marksObj() });
   for (let k = 0; k < st.takes.length; k++) if (st.takes[k]) await audio.set(recKey(id, k, v.id), st.takes[k]);
   if (old) await removeVersion(ctx.s, id, old.id);
   await save();
@@ -178,15 +394,19 @@ ctx.actions['studio-save'] = async () => {
   closeStudio();
 };
 function stopStudio() {
+  stopPreview();
+  if (st) { clearTimeout(st.countTimer); cancelAnimationFrame(st.raf); }
   if (st && st.stream) st.stream.getTracks().forEach((t) => t.stop());
-  if (st) cancelAnimationFrame(st.raf);
+  stopBed(0.5); duckBed(false);
   st = null;
 }
 function closeStudio() {
   stopStudio();
   go(ctx.remote ? 'rv-pick' : 'p-stories');
 }
-ctx.actions['studio-close'] = () => {
-  if (st && st.recording) st.rec.stop();
+ctx.actions['studio-close'] = async () => {
+  if (!st) return closeStudio();
+  if (st.recording) { st.rec.onstop = null; try { st.rec.stop(); } catch (e) { /* rien */ } st.recording = false; }
+  if (st.takes.some(Boolean) && !(await confirmBox('Quitter le studio ? Les pages enregistrées seront perdues.', 'Quitter'))) return;
   closeStudio();
 };

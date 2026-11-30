@@ -124,16 +124,26 @@ function buildSite(relayUrl) {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of SITE_FILES) fs.cpSync(path.join(ROOT, f), path.join(OUT, f), { recursive: true });
+  // Vrais sons (facultatifs) : la liste des fichiers déposés dans assets/sons/ est écrite dans sons.json.
+  const sonsDir = path.join(OUT, 'assets', 'sons');
+  fs.mkdirSync(sonsDir, { recursive: true });
+  const sons = fs.readdirSync(sonsDir).filter((f) => /^(amb-|fx-|generique|fin)[a-z0-9-]*\.mp3$/.test(f)).sort();
+  fs.writeFileSync(path.join(sonsDir, 'sons.json'), JSON.stringify(sons));
+  console.log(`  ${sons.length} vrai(s) son(s) dans assets/sons`);
+  let tagSrc = sons.map((f) => f + ':' + fs.statSync(path.join(sonsDir, f)).size).join(',');
   if (relayUrl) {
     const boite = path.join(OUT, 'js', 'boite.js');
     const src = fs.readFileSync(boite, 'utf8').replace(/^export const RELAY_URL = '.*';/m, `export const RELAY_URL = '${relayUrl}';`);
     if (!src.includes(`RELAY_URL = '${relayUrl}'`)) fail('RELAY_URL introuvable dans js/boite.js');
     fs.writeFileSync(boite, src);
-    // Nouvelle version du cache hors ligne quand l'adresse du relais change : les tablettes la récupèrent.
-    const sw = path.join(OUT, 'sw.js');
-    const tag = crypto.createHash('md5').update(relayUrl).digest('hex').slice(0, 6);
-    fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/^const VERSION = '(.*)';/m, `const VERSION = '$1-r${tag}';`));
+    tagSrc += '|' + relayUrl;
     console.log(`  boîte aux lettres branchée sur ${relayUrl}`);
+  }
+  // Nouvelle version du cache hors ligne quand le relais ou les sons changent : les tablettes la récupèrent.
+  if (tagSrc) {
+    const sw = path.join(OUT, 'sw.js');
+    const tag = crypto.createHash('md5').update(tagSrc).digest('hex').slice(0, 6);
+    fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/^const VERSION = '(.*)';/m, `const VERSION = '$1-r${tag}';`));
   }
   console.log(`  prêt dans ${path.relative(ROOT, OUT)}`);
 }

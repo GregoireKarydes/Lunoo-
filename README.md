@@ -65,18 +65,21 @@ js/data.js        animaux, couleurs, moments
 js/stories.js     les 16 premières histoires, assemblage des 50, anciennes histoires
 js/stories-*.js   histoires par coin du pays : mer, ferme, savane, froid (montagnes et banquise), ciel
 js/animal.js      dessins SVG
-js/sound.js       sons générés
+js/sound.js       sons générés, ou vrais sons de assets/sons/ (voir assets/sons/README.md)
 js/narrator.js    lecture des histoires
 js/onboarding.js  premier lancement
 js/child.js       écrans de l'enfant
 js/parent.js      espace parent
-js/studio.js      studio voix
+js/studio.js      studio voix (tutoriel du conteur, musique, bruitages au mot près, aperçu du rendu)
+js/studio-help.js indications de lecture, voix des personnages, conseils après chaque page
+js/master.js      « mastering » des voix (silences, filtres, compression, volume, MP3)
 js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import, boîte aux lettres)
 js/boite.js       boîte aux lettres : chiffrement AES-GCM et dialogue avec le relais
 js/track.js       lecteur d'écoute (temps, ±15 s, barre) pour les histoires reçues et la bibliothèque
 js/tour.js        tutoriel (fin du premier lancement, puis espace parent › Tutoriel)
 js/legacy.js      compatibilité iOS 12 (script classique ES5)
-js/vendor/        qrcode.js (Kazuhiko Arase, MIT)
+js/vendor/        qrcode.js (Kazuhiko Arase, MIT) ; lame.min.js (lamejs, LGPL-3.0, fichier séparé non modifié,
+                  voir js/vendor/LICENSE-lamejs.txt et https://lame.sourceforge.io)
 relay/            Cloudflare Worker de la boîte aux lettres (voir relay/README.md)
 ```
 
@@ -144,3 +147,19 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Choisir les histoires** par voix (« Qui raconte ? ») et par coin du pays (« Où ? »), filtres toujours visibles.
 - **Plus de saut de défilement** quand on touche un bouton (espace parent, tutoriel, fenêtre « Lancer » dont seule la liste défile).
 - **Veilleuse** : trois modes nettement différents (écran noir / lueur très faible sans texte / hibou et message visibles), lueur en dégradé fluide sur les vieux iPad, aperçu en direct et test en plein écran dans le menu.
+
+## Version 1.23
+
+- **Studio du conteur** pensé pour un proche qui découvre l'appli : tutoriel en 4 écrans, compte à rebours 3-2-1,
+  la **musique de l'histoire démarre, se met en pause et repart avec l'enregistrement** (écouteurs conseillés).
+- **Bruitages au mot près** : une petite image suit le mot dans le texte ; le conteur la touche en lisant,
+  et le bruitage partira exactement à ce moment-là chez l'enfant (sinon, il ouvre la page comme avant).
+- **Aider à lire comme un conteur** : indications par page (voix posée, chuchoter, respirer avec l'enfant,
+  ralentir à la fin…), voix de chaque personnage présent, et un conseil après chaque page
+  (« Parfait ! », un peu rapide, trop faible, saturé, bruit de fond) avec « Refaire la page ».
+- **Écouter le rendu** : une page ou toute l'histoire, avec musique, bruitages animés et générique, comme l'enfant l'entendra.
+- **Voix « masterisées » automatiquement** : silences coupés, graves parasites filtrés, compression douce,
+  bruit de fond baissé entre les phrases, même volume partout, légère réverbération, puis **MP3** (lu par tous les appareils).
+- **Ambiance qui s'efface sous la voix** et remonte entre les pages.
+- **Vrais sons** : déposer des MP3 CC0 dans `assets/sons/` remplace les sons générés (liste et recherches dans
+  `assets/sons/README.md`) ; `tools/deploy.mjs` écrit `sons.json` tout seul.

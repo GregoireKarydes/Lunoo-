@@ -1,4 +1,4 @@
-// Sons générés par la tablette (aucun fichier à télécharger).
+// Sons de Lunoo : générés par la tablette, ou de vrais enregistrements s'ils sont fournis dans assets/sons/.
 // Deux canaux : l'ambiance du soir (bruit blanc, pluie…) et l'ambiance d'une histoire, jouée très bas sous la voix.
 // Le volume est plafonné et le son s'arrête tout seul.
 
@@ -39,10 +39,10 @@ function noiseBuffer(ac, kind) {
 }
 
 // Un canal = un gain maître + la liste de ce qu'il faut arrêter.
-function channel(ac, level) {
+function channel(ac, level, fadeIn = 3) {
   const out = ac.createGain();
   out.gain.setValueAtTime(0, ac.currentTime);
-  out.gain.linearRampToValueAtTime(level, ac.currentTime + 3);
+  out.gain.linearRampToValueAtTime(level, ac.currentTime + fadeIn);
   out.connect(ac.destination);
   return { out, nodes: [], alive: true };
 }
@@ -84,7 +84,54 @@ function blip(ac, out, freq, start, dur, vol, type = 'sine') {
   o.connect(g); g.connect(out); o.start(start); o.stop(start + dur + 0.05);
 }
 
+// ---------- Vrais sons enregistrés (facultatifs) ----------
+// Si assets/sons/ contient amb-<ambiance>.mp3 ou fx-<bruitage>.mp3 (listés dans sons.json, généré au déploiement),
+// ils remplacent les sons générés. Sinon, la tablette continue de fabriquer le son elle-même.
+let soundList = null, listPromise = null;
+const fileBufs = {}, fileLoading = {};
+function loadList() {
+  if (!listPromise) {
+    listPromise = fetch('assets/sons/sons.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])
+      .then((l) => { soundList = Array.isArray(l) ? l : ((l && l.files) || []); return soundList; });
+  }
+  return listPromise;
+}
+const hasFile = (n) => !!soundList && soundList.indexOf(n + '.mp3') >= 0;
+function loadFile(n) {
+  if (fileBufs[n]) return Promise.resolve(fileBufs[n]);
+  if (!fileLoading[n]) {
+    fileLoading[n] = fetch('assets/sons/' + n + '.mp3').then((r) => { if (!r.ok) throw new Error('absent'); return r.arrayBuffer(); })
+      .then((b) => new Promise((res, rej) => audioContext().decodeAudioData(b, res, rej)))
+      .then((buf) => { fileBufs[n] = buf; return buf; })
+      .catch(() => null);
+  }
+  return fileLoading[n];
+}
+/** Précharge des sons (noms sans .mp3 : 'amb-foret', 'fx-hibou', 'generique'…). Ne bloque jamais plus de timeoutMs. */
+export function preloadSounds(names, timeoutMs = 4000) {
+  const work = loadList().then(() => Promise.all(names.filter(hasFile).map(loadFile)));
+  return Promise.race([work, new Promise((r) => setTimeout(r, timeoutMs))]);
+}
+/** Les sons utiles pour une histoire (ambiances, bruitages, générique). */
+export function storySoundNames(item) {
+  const out = ['generique', 'fin'];
+  if (item.amb) out.push('amb-' + item.amb);
+  Object.keys(item.ambs || {}).forEach((k) => out.push('amb-' + item.ambs[k]));
+  Object.keys(item.fx || {}).forEach((k) => out.push('fx-' + item.fx[k]));
+  Object.keys(item.marks || {}).forEach((k) => (item.marks[k] || []).forEach((m) => out.push('fx-' + m.fx)));
+  return out.filter((x, i) => out.indexOf(x) === i);
+}
+function playFile(ac, name, out, loop) {
+  const buf = fileBufs[name]; if (!buf) return null;
+  const s = ac.createBufferSource(); s.buffer = buf; s.loop = !!loop;
+  s.connect(out); s.start(ac.currentTime + 0.03);
+  return s;
+}
+
 function build(type, ac, ch) {
+  const file = playFile(ac, 'amb-' + type, ch.out, true);
+  if (file) { ch.nodes.push(file); return; }
+  if (soundList === null || hasFile('amb-' + type)) loadList().then(() => { if (hasFile('amb-' + type)) loadFile('amb-' + type); }); // prêt pour la prochaine fois
   const out = ch.out;
   if (type === 'blanc') {
     loopSource(ac, ch, 'white').connect(filter(ac, 'lowpass', 9000)).connect(out);
@@ -296,12 +343,23 @@ export function ambiencePlaying() { return !!amb; }
 let bed = null;
 let bedMuted = false; // coupée par un parent : reste coupée pour les histoires suivantes de la soirée
 export function setBedMuted(v) { bedMuted = !!v; }
-export function startBed(type, cap = 40) {
+let bedLevel = 0, bedDucked = false;
+const DUCK = 0.45; // sous la voix, l'ambiance s'efface un peu ; entre les pages, elle revient
+export function startBed(type, cap = 40, fadeIn = 3) {
   stopBed(bed ? 2.5 : 0); // en cours d'histoire : fondu enchaîné vers le nouveau décor
   if (!type || bedMuted) return;
   const ac = audioContext();
-  bed = channel(ac, Math.min(cap, 40) / 100 * 0.35);
+  bedLevel = Math.min(cap, 40) / 100 * 0.6;
+  bed = channel(ac, bedDucked ? bedLevel * DUCK : bedLevel, fadeIn);
   build(type, ac, bed);
+}
+/** Baisse l'ambiance pendant que la voix parle (on) et la remonte entre les pages (off). */
+export function duckBed(on) {
+  bedDucked = !!on;
+  if (!bed) return;
+  const ac = audioContext(), g = bed.out.gain, t = ac.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(on ? bedLevel * DUCK : bedLevel, t + (on ? 0.6 : 1.8));
 }
 export function stopBed(fadeSec = 3) { const ch = bed; bed = null; stopChannel(ch, fadeSec); }
 export function bedPlaying() { return !!bed; }
@@ -367,7 +425,9 @@ function noiseBurst(ac, out, t, dur, vol, ftype, freq, q, kind = 'white') {
 
 /** Générique Lunoo : toujours le même petit motif, que l'enfant apprend à reconnaître. Renvoie sa durée (s). */
 export function jingle(cap) {
-  const ac = audioContext(), out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 3200);
+  const ac0 = audioContext();
+  if (fileBufs.generique) { playFile(ac0, 'generique', fxOut(ac0, cap)); return fileBufs.generique.duration; }
+  const ac = ac0, out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 3200);
   lp.connect(out);
   const t = ac.currentTime + 0.05;
   pad(ac, lp, [N.C4, N.G4], t, 4.2, 0.035);
@@ -377,7 +437,9 @@ export function jingle(cap) {
 
 /** Fin musicale : une petite descente qui s'efface, pour dire « l'histoire est finie, on dort ». Renvoie sa durée (s). */
 export function outro(cap) {
-  const ac = audioContext(), out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 2600);
+  const ac0 = audioContext();
+  if (fileBufs.fin) { playFile(ac0, 'fin', fxOut(ac0, cap)); return fileBufs.fin.duration; }
+  const ac = ac0, out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 2600);
   lp.connect(out);
   const t = ac.currentTime + 0.05;
   pad(ac, lp, [N.C4, N.E4], t, 6.5, 0.03);
@@ -388,6 +450,7 @@ export function outro(cap) {
 /** Bruitage ponctuel au début d'une page. Renvoie sa durée (s), 0 si inconnu. */
 export function storyFx(name, cap) {
   const ac = audioContext(), out = fxOut(ac, cap), t = ac.currentTime + 0.05;
+  if (fileBufs['fx-' + name]) { playFile(ac, 'fx-' + name, out); return Math.min(fileBufs['fx-' + name].duration, 6); }
   switch (name) {
     case 'hibou': // hou… hou-ou
       [[0, 0.45], [0.7, 0.25], [1.0, 0.6]].forEach(([dt, len]) => {
