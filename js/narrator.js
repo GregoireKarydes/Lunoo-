@@ -2,6 +2,7 @@
 // Une même histoire peut avoir plusieurs voix (Mamie, Papa…) : chacune est une « version ».
 // Aucune voix de synthèse : sans enregistrement, l'histoire n'apparaît pas pour l'enfant.
 import { audio } from './store.js';
+import { decodeBlob, bufferPlayer } from './voice.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
 import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
 
@@ -128,31 +129,6 @@ export function cleanStoryRefs(s) {
 
 // ---------- Lecture ----------
 
-/** Lit une suite de fichiers audio (écoute d'une histoire reçue ou enregistrée, dans l'espace parent). */
-export function playBlobs(blobs, cb = {}) {
-  let i = 0, a = null, url = null, stopped = false, paused = false;
-  const next = () => {
-    if (stopped) return;
-    if (url) URL.revokeObjectURL(url);
-    url = null;
-    if (i >= blobs.length) { if (cb.onEnd) cb.onEnd(); return; }
-    url = URL.createObjectURL(blobs[i]);
-    a = new Audio(url);
-    a.ontimeupdate = () => { if (cb.onProgress && a.duration) cb.onProgress((i + a.currentTime / a.duration) / blobs.length, i + 1, blobs.length); };
-    a.onended = () => { i += 1; setTimeout(next, 600); };
-    a.onerror = () => { i += 1; next(); };
-    if (cb.onProgress) cb.onProgress(i / blobs.length, i + 1, blobs.length);
-    a.play().catch(() => { i += 1; next(); });
-  };
-  next();
-  return {
-    get paused() { return paused; },
-    pause() { paused = true; if (a) a.pause(); },
-    resume() { paused = false; if (a) a.play().catch(() => {}); },
-    stop() { stopped = true; if (a) a.pause(); if (url) URL.revokeObjectURL(url); },
-  };
-}
-
 /** Les pages audio d'une version enregistrée. */
 export async function versionBlobs(storyId, ver) {
   const out = [];
@@ -180,21 +156,18 @@ export async function playStory(item, settings, cb = {}) {
     get paused() { return paused; },
     pause() { paused = true; if (current) current.pause(); },
     resume() { paused = false; if (current) current.play().catch(() => {}); },
-    stop() { stopped = true; stopBed(2); duckBed(false); if (clearMarks) clearMarks(); if (current) current.pause(); if (url) URL.revokeObjectURL(url); },
+    stop() { stopped = true; stopBed(2); duckBed(false); if (clearMarks) clearMarks(); if (current) { if (current.stop) current.stop(); else current.pause(); } if (url) URL.revokeObjectURL(url); },
   };
   const cap = settings.sound.cap;
   const fire = (name) => { let d = 0; try { d = storyFx(name, cap); } catch (e) { d = 0; } if (d && cb.onFx) cb.onFx(name); return d; };
   const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
   // Joue une page de voix ; les bruitages placés au mot près partent au bon moment (même après une pause).
+  // Par Web Audio (débloqué au toucher, joue ensuite tout seul) ; un élément <audio> seulement en secours.
   const playBlob = (blob, marks) => new Promise((resolve) => {
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(blob);
-    const a = new Audio(url);
-    current = a;
-    let timers = []; const fired = {};
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
+    let timers = [], tick = null; const fired = {};
+    const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(tick); tick = null; };
     clearMarks = clear;
-    const arm = () => {
+    const arm = (a) => {
       clear();
       (marks || []).forEach((m, k) => {
         if (fired[k]) return;
@@ -202,12 +175,26 @@ export async function playStory(item, settings, cb = {}) {
         if (dt < -400) { fired[k] = true; return; }
         timers.push(setTimeout(() => { if (!stopped && !fired[k] && !a.paused) { fired[k] = true; fire(m.fx); } }, Math.max(0, dt)));
       });
+      if (cb.onTime) tick = setInterval(() => { if (a.duration) cb.onTime(a.currentTime / a.duration); }, 250);
     };
     const done = () => { clear(); resolve(); };
-    a.onplaying = arm; a.onpause = clear; a.onseeked = () => { if (!a.paused) arm(); };
-    a.onended = done; a.onerror = done;
-    a.ontimeupdate = () => { if (a.duration && cb.onTime) cb.onTime(a.currentTime / a.duration); };
-    a.play().catch(done);
+    decodeBlob(blob).then((buf) => {
+      if (stopped) return done();
+      const pl = bufferPlayer(buf, done);
+      pl.onplay = () => arm(pl); pl.onpause = clear;
+      current = pl;
+      if (!paused) pl.play();
+    }, () => {
+      // Secours : format que Web Audio ne sait pas lire ici.
+      if (stopped) return done();
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      current = a;
+      a.onplaying = () => arm(a); a.onpause = clear; a.onseeked = () => { if (!a.paused) arm(a); };
+      a.onended = done; a.onerror = done;
+      a.play().catch(done);
+    });
   });
 
   // Générique, bruitages et ambiance font partie de l'histoire : toujours là (sauf pour un son importé).

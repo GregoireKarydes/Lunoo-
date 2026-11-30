@@ -4,48 +4,36 @@
 import { ctx } from './ctx.js';
 import { ICONS } from './data.js';
 import { icon } from './animal.js';
-import { audioContext } from './sound.js';
+import { decodeBlob, blobDuration, bufferPlayer } from './voice.js';
 
-let T = null; // { key, durs, total, i, a, url, playing, timer, onEnd, loading }
+let T = null; // { key, blobs, durs, total, i, a (lecteur de la page), off, seq, done, playing, timer, onEnd, loading }
 
 const fmt = (sec) => { sec = Math.max(0, Math.round(sec || 0)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
-// Durée d'un fichier audio. Les enregistrements WebM de Chrome n'annoncent pas leur durée : on les décode.
-function blobDuration(blob) {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(blob);
-    const a = new Audio();
-    a.preload = 'metadata';
-    const done = (d) => { URL.revokeObjectURL(url); resolve(d); };
-    const decode = () => {
-      new Response(blob).arrayBuffer().then((buf) => {
-        audioContext().decodeAudioData(buf, (b) => done(b.duration), () => done(0));
-      }).catch(() => done(0));
-    };
-    a.onloadedmetadata = () => { if (isFinite(a.duration) && a.duration > 0) done(a.duration); else decode(); };
-    a.onerror = decode;
-    a.src = url;
-  });
-}
-
+// Lecture par Web Audio (voir voice.js) : un vieil iPad refuse un élément <audio> lancé après un chargement.
 const start = (i) => { let t = 0; for (let k = 0; k < i; k++) t += T.durs[k]; return t; };
-const pos = () => (T ? start(T.i) + (T.a ? T.a.currentTime || 0 : 0) : 0);
+const pos = () => (T ? start(T.i) + (T.a ? T.a.currentTime : (T.off || 0)) : 0);
 
 function loadPage(i, offset, autoplay) {
   if (!T) return;
-  if (T.a) { T.a.onended = null; T.a.pause(); }
-  if (T.url) URL.revokeObjectURL(T.url);
-  T.i = i;
-  T.url = URL.createObjectURL(T.blobs[i]);
-  const a = new Audio(T.url);
-  T.a = a;
-  a.onloadedmetadata = () => { if (offset > 0) { try { a.currentTime = Math.min(offset, (T.durs[i] || offset) - 0.05); } catch (e) { /* rien */ } } };
-  a.onended = () => {
-    if (!T || T.a !== a) return;
-    if (T.i + 1 < T.blobs.length) loadPage(T.i + 1, 0, true);
-    else { T.playing = false; paint(); const cb = T.onEnd; if (cb) cb(); }
-  };
-  if (autoplay) a.play().catch(() => { T.playing = false; paint(); });
+  if (T.a) T.a.stop();
+  T.a = null; T.i = i; T.off = offset || 0;
+  const key = T.key, n = ++T.seq;
+  decodeBlob(T.blobs[i]).then((buf) => {
+    if (!T || T.key !== key || T.seq !== n) return;
+    const a = bufferPlayer(buf, () => {
+      if (!T || T.a !== a) return;
+      if (T.i + 1 < T.blobs.length) loadPage(T.i + 1, 0, true);
+      else { T.playing = false; T.done = true; paint(); const cb = T.onEnd; if (cb) cb(); }
+    });
+    T.a = a;
+    if (autoplay && T.playing) a.play(T.off); else a.seek(T.off);
+  }, () => {
+    // Page illisible : on passe à la suivante.
+    if (!T || T.key !== key || T.seq !== n) return;
+    if (T.i + 1 < T.blobs.length) loadPage(T.i + 1, 0, autoplay);
+    else { T.playing = false; paint(); }
+  });
 }
 
 function seek(t) {
@@ -54,7 +42,8 @@ function seek(t) {
   let i = 0;
   while (i < T.blobs.length - 1 && t >= start(i + 1)) i++;
   const off = t - start(i);
-  if (i === T.i && T.a && T.a.readyState > 0) { try { T.a.currentTime = off; } catch (e) { loadPage(i, off, T.playing); } }
+  T.done = false;
+  if (i === T.i && T.a) T.a.seek(off);
   else loadPage(i, off, T.playing);
   paint();
 }
@@ -78,14 +67,16 @@ export const trackOn = (key) => !!(T && T.key === key);
  */
 export async function openTrack(key, getBlobs, onChange) {
   stopTrack();
-  T = { key, loading: true, blobs: [], durs: [], total: 0, i: 0, a: null, url: null, playing: false, onEnd: null, dragging: false };
+  T = { key, loading: true, blobs: [], durs: [], total: 0, i: 0, a: null, off: 0, seq: 0, done: false, playing: false, onEnd: null, dragging: false };
   if (onChange) onChange();
   try {
     const blobs = await getBlobs();
     if (!T || T.key !== key) return;
     if (!blobs.length) throw new Error('Enregistrement introuvable');
     T.blobs = blobs;
-    T.durs = await Promise.all(blobs.map(blobDuration));
+    const durs = [];
+    for (let k = 0; k < blobs.length; k++) { durs.push(await blobDuration(blobs[k])); if (!T || T.key !== key) return; }
+    T.durs = durs;
     if (!T || T.key !== key) return;
     T.total = T.durs.reduce((x, y) => x + y, 0);
     T.loading = false;
@@ -104,8 +95,7 @@ export async function openTrack(key, getBlobs, onChange) {
 export function stopTrack() {
   if (!T) return;
   clearInterval(T.timer);
-  if (T.a) { T.a.onended = null; T.a.pause(); }
-  if (T.url) URL.revokeObjectURL(T.url);
+  if (T.a) T.a.stop();
   T = null;
 }
 
@@ -129,7 +119,7 @@ ctx.actions['tp-toggle'] = () => {
   if (T.playing) { T.playing = false; if (T.a) T.a.pause(); }
   else {
     T.playing = true;
-    if (!T.a || (T.i === T.blobs.length - 1 && T.a.ended)) loadPage(0, 0, true); else T.a.play().catch(() => {});
+    if (T.done) { T.done = false; loadPage(0, 0, true); } else if (T.a) T.a.play(); // sinon : la page en cours de chargement démarrera seule
   }
   paint();
 };
