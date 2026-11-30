@@ -2,10 +2,18 @@
    Script classique (pas un module), écrit en ES5, chargé avant l'appli. Ne fait rien sur un navigateur récent.
    1. Événements « pointer » (pointerdown/move/up/cancel) recréés à partir des événements tactiles.
    2. « gap » des conteneurs flex, que Safari < 14.1 ignore : remplacé par des marges.
-   3. Blob.text() / Blob.arrayBuffer() (import d'une sauvegarde). */
+   3. Blob.text() / Blob.arrayBuffer() (import d'une sauvegarde).
+   4. Hauteur réelle de l'écran (--app-h) : sur iPad, 100vh compte aussi la place des barres de Safari,
+      ce qui cachait le bas des écrans ; on la recalcule à chaque rotation. */
 (function () {
   'use strict';
   var doc = document;
+
+  /* ---------- 4. Hauteur de l'écran ---------- */
+  var setH = function () { doc.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); };
+  setH();
+  window.addEventListener('resize', setH);
+  window.addEventListener('orientationchange', function () { setTimeout(setH, 300); setTimeout(setH, 800); });
 
   /* ---------- 1. Pointer events ---------- */
   if (!window.PointerEvent && 'ontouchstart' in window) {

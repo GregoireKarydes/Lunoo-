@@ -17,7 +17,7 @@
 html, body { margin: 0; height: 100%; background: var(--navy); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.45; }
 body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, select, textarea { -webkit-user-select: text; user-select: text; }
-#app { min-height: 100vh; min-height: 100dvh; }
+#app { min-height: 100vh; min-height: 100dvh; min-height: var(--app-h, 100dvh); }
 h1, h2, .h2 { font-family: var(--display); font-weight: 600; margin: 0; line-height: 1.15; }
 h1 { font-size: max(28px, min(4vw, 44px)); font-size: clamp(28px, 4vw, 44px); }
 .h2 { font-size: 24px; }
@@ -35,7 +35,7 @@ button:disabled { opacity: .45; cursor: default; }
 .label { font-weight: 800; }
 hr { border: 0; border-top: 2px solid var(--line); margin: 6px 0; width: 100%; }
 
-.screen { position: relative; min-height: 100vh; min-height: 100dvh; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+.screen { position: relative; min-height: 100vh; min-height: 100dvh; min-height: var(--app-h, 100dvh); width: 100%; overflow: hidden; display: flex; flex-direction: column; }
 .center-msg { align-items: center; justify-content: center; text-align: center; color: var(--cream); gap: 12px; padding: 40px; }
 
 /* ---------- Boutons ---------- */
@@ -323,13 +323,13 @@ select.input { padding: 0 12px; }
 @keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
 
 /* ---------- Espace parent ---------- */
-.parent { display: flex; min-height: 100vh; min-height: 100dvh; background: var(--cream); }
-.pnav { width: 260px; flex: none; background: var(--navy); color: var(--cream); display: flex; flex-direction: column; gap: 4px; padding: 24px 14px; position: sticky; top: 0; height: 100vh; height: 100dvh; }
+.parent { display: flex; min-height: 100vh; min-height: 100dvh; min-height: var(--app-h, 100dvh); background: var(--cream); }
+.pnav { width: 260px; flex: none; background: var(--navy); color: var(--cream); display: flex; flex-direction: column; gap: 4px; padding: 24px 14px; position: -webkit-sticky; position: sticky; top: 0; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .pnav-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; font-family: var(--display); font-weight: 600; font-size: 22px; }
 .pnav-item { min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 16px; border: 0; background: transparent; color: #D9D6F2; font-weight: 800; font-size: 16px; text-align: left; }
 .pnav-item.active { background: var(--cream); color: var(--navy); }
 .pnav-exit { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; border: 0; background: var(--moon); color: var(--navy); font-weight: 800; font-size: 15px; padding: 0 12px; text-align: left; }
-.pmain { flex: 1 1 auto; min-width: 0; padding: 30px 40px 40px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; height: 100vh; height: 100dvh; }
+.pmain { flex: 1 1 auto; min-width: 0; padding: 30px 40px 40px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .ptitle { font-size: 32px; }
 .ph-head { display: flex; align-items: center; gap: 14px; }
 .ph-head > div { display: flex; flex-direction: column; }
@@ -375,7 +375,7 @@ select.input { padding: 0 12px; }
 .pstory-actions { display: flex; gap: 6px; padding: 0 4px 4px; }
 .mini-btn { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--line); background: #fff; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; color: var(--ink); }
 .mini-btn.rec { color: #A23A30; border-color: #F6C9C3; flex: 1 1 auto; justify-content: center; }
-.aside { width: 310px; flex: none; background: #fff; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
+.aside { width: 310px; flex: none; background: #fff; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 12px; position: -webkit-sticky; position: sticky; top: 0; }
 .pl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pl-list li { display: flex; align-items: center; gap: 8px; background: var(--cream); border-radius: 16px; padding: 6px 8px 6px 12px; font-weight: 700; font-size: 15px; }
 .pl-list .n { font-weight: 800; width: 18px; }
@@ -398,7 +398,7 @@ select.input { padding: 0 12px; }
 .cp.sel { background: var(--moon); border: 4px solid var(--navy); }
 
 /* ---------- Studio voix ---------- */
-.studio { background: #12132B; color: #ECEAF8; height: 100vh; height: 100dvh; }
+.studio { background: #12132B; color: #ECEAF8; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .studio-top { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid #262852; }
 .studio-top .grow { display: flex; flex-direction: column; }
 .studio-kicker { font-size: 13px; font-weight: 800; color: #F08A80; letter-spacing: 1.5px; text-transform: uppercase; }
@@ -644,7 +644,7 @@ select.input { padding: 0 12px; }
 .anim-stage .scene { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; pointer-events: none; }
 .anim-stage .scene span { position: absolute; display: block; }
 .anim-stage .rayons { width: 260px !important; height: 260px !important; margin: -130px 0 0 -130px !important; }
-.preview-host { position: relative; min-height: 100vh; min-height: 100dvh; }
+.preview-host { position: relative; min-height: 100vh; min-height: 100dvh; min-height: var(--app-h, 100dvh); }
 .preview-bar { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 150; display: flex; align-items: center; gap: 12px; background: #fff; color: var(--ink); padding: 8px 10px 8px 16px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .preview-host .parent-corner { display: none; }
 
@@ -658,7 +658,7 @@ select.input { padding: 0 12px; }
 .ln-story.sel { border-color: var(--navy); }
 .ln-story .thumb { position: relative; }
 .ln-story .order { width: 34px; height: 34px; font-size: 18px; top: 6px; right: 6px; }
-.launch-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 26px; padding: 14px 16px 14px 22px; box-shadow: 0 -6px 24px rgba(31,34,80,.12); }
+.launch-bar { position: -webkit-sticky; position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 26px; padding: 14px 16px 14px 22px; box-shadow: 0 -6px 24px rgba(31,34,80,.12); }
 .launch-bar > div { flex: 1 1 auto; display: flex; flex-direction: column; }
 
 /* ---------- Accueil parent simplifié ---------- */
@@ -699,7 +699,7 @@ select.input { padding: 0 12px; }
 
 /* ---------- Corrections de l'audit UX ---------- */
 /* Choix des histoires : le bouton « C'est parti » reste toujours visible */
-.screen.pick { height: 100vh; height: 100dvh; min-height: 0; }
+.screen.pick { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); min-height: 0; }
 .pick .story-grid { min-height: 0; }
 .pick-foot { padding-top: 4px; }
 /* Moment du rituel : une barre qui se vide montre le temps qui reste */
@@ -776,7 +776,7 @@ select.input { padding: 0 12px; }
 .onb-moon .step-n { visibility: hidden; }
 
 /* ---------- Lancer la nuit : assistant pas à pas ---------- */
-.modal.wizard { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; gap: 14px; padding: 22px 26px 26px; }
+.modal.wizard { width: min(760px, 100%); max-height: calc(100vh - 40px); max-height: calc(var(--app-h, 100vh) - 40px); overflow: auto; gap: 14px; padding: 22px 26px 26px; }
 .wz-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .wz-q { font-family: var(--display); font-weight: 600; font-size: 30px; margin: 0; text-align: center; }
 .wz-sub { text-align: center; margin: -6px 0 0; }
@@ -812,7 +812,7 @@ select.input { padding: 0 12px; }
 .wz-line.static { background: transparent; font-weight: 600; color: #6b6780; }
 .wz-go { width: 100%; justify-content: center; }
 @media (max-width: 700px) { .wz-grid.g3, .wz-grid.g4, .wz-stories { grid-template-columns: 1fr 1fr; } .wz-q { font-size: 24px; } }
-.wz-foot { position: sticky; bottom: -26px; background: var(--cream); padding: 12px 0 4px; margin-bottom: -4px; }
+.wz-foot { position: -webkit-sticky; position: sticky; bottom: -26px; background: var(--cream); padding: 12px 0 4px; margin-bottom: -4px; }
 
 /* Appui long sur un moment de la frise */
 .ds[data-jump] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -895,7 +895,7 @@ select.input { padding: 0 12px; }
 .day-tile.other span { font-size: 13px; opacity: .75; }
 .garde-row { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 18px; }
 
-.modal.medit { width: min(640px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: auto; gap: 14px; padding: 24px 26px; }
+.modal.medit { width: min(640px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); max-height: calc(var(--app-h, 100dvh) - 40px); overflow: auto; gap: 14px; padding: 24px 26px; }
 .me-preview { position: relative; display: flex; align-items: center; gap: 16px; border-radius: 22px; padding: 12px 18px; }
 .me-preview > svg { flex: none; }
 .me-badge { position: absolute; left: 84px; bottom: 8px; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--navy); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
@@ -1285,3 +1285,28 @@ select.input { padding: 0 12px; }
 .wz-foot { flex-wrap: wrap; }
 .wz-foot .wz-total { flex: 1 1 100%; }
 .wz-frow > .label { flex: none; min-width: 110px; }
+
+/* ---------- 1.23 : iPad mini (768 × 1024), portrait et paysage, Safari 12 ---------- */
+/* Safari 12 tasse les éléments d'une colonne flex de hauteur fixe : ils gardent leur taille et la colonne défile. */
+.pmain > *, .wz-body > *, .prompter > *, .pages > * { flex-shrink: 0; }
+/* Tablette en portrait (700 à 900 px) : les cartes restent côte à côte au lieu de s'empiler. */
+@media (min-width: 700px) and (max-width: 900px) {
+  .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pnav { padding: 10px 14px; }
+  .pnav-item { min-height: 44px; }
+  .night-preview .nm-side { flex: 1 1 240px; }
+}
+@media (max-width: 900px) { .studio .vu { display: none; } }
+/* Paysage peu haut (Safari avec ses barres : environ 1024 × 690) : studio plus compact pour garder le texte visible. */
+@media (orientation: landscape) and (max-height: 800px) {
+  .studio-top { padding: 8px 20px; }
+  .studio-title { font-size: 20px; }
+  .studio-bottom { padding: 8px 20px 12px; gap: 8px; }
+  .studio .wave { height: 30px; }
+  .rec-btn { width: 72px; height: 72px; }
+  .rec-btn span { width: 46px; height: 46px; }
+  .prompter { padding: 14px 40px; gap: 12px; }
+  .pnav { padding-top: 14px; padding-bottom: 14px; }
+  .pmain { padding-top: 18px; }
+}
