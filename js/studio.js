@@ -161,7 +161,17 @@ ctx.screens['p-studio'] = {
       const ac = audioContext();
       const src = ac.createMediaStreamSource(st.stream);
       st.analyser = ac.createAnalyser(); st.analyser.fftSize = 1024;
-      src.connect(st.analyser);
+      // Préampli du micro : le téléphone n'ajuste plus le volume tout seul (ce réglage hachait la voix),
+      // alors on remonte la voix ici (+12 dB), avec un compresseur doux qui évite la saturation.
+      // C'est ce signal-là qu'on enregistre et que montre l'indicateur de niveau.
+      try {
+        const pre = ac.createGain(); pre.gain.value = 4;
+        const comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+        const dest = ac.createMediaStreamDestination();
+        src.connect(pre); pre.connect(comp); comp.connect(dest); comp.connect(st.analyser);
+        st.recStream = dest.stream;
+      } catch (e) { src.connect(st.analyser); st.recStream = null; }
     }
     drawLoop();
   },
@@ -237,7 +247,8 @@ function startRecorder() {
   st.counting = false;
   levels.length = 0;
   const mime = pickMime();
-  st.rec = new MediaRecorder(st.stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+  const opts = mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 };
+  try { st.rec = new MediaRecorder(st.recStream || st.stream, opts); } catch (e) { st.rec = new MediaRecorder(st.stream, opts); }
   st.chunks = [];
   st.rec.ondataavailable = (e) => { if (e.data.size) st.chunks.push(e.data); };
   st.rec.onstop = onStop;
@@ -273,6 +284,12 @@ async function onStop() {
     // Mastering : silences coupés, voix nettoyée, volume régulier, MP3 léger. Les repères suivent la coupe.
     const m = await masterTake(raw);
     if (!st) return;
+    // Sécurité : si le préampli n'a rien transmis (prise muette), on repasse au micro direct.
+    if (st.recStream && m.info && m.info.rms < 0.0004 && m.info.peak < 0.002) {
+      st.recStream = null; st.busy = false; st.takes[page] = null;
+      toast('Le micro n’a rien enregistré : réessayez, ça va marcher.');
+      redraw(); return;
+    }
     st.takes[page] = m.blob;
     st.marks[page] = autoMarks(P, m, tap);
     st.coach[page] = coach(m.info, words);
