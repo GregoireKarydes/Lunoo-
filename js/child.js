@@ -234,7 +234,6 @@ ctx.actions['pick-go'] = () => {
   go('player', { i: 0 });
 };
 
-const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ---------- Lecture ----------
 let player = null;
@@ -381,8 +380,7 @@ ctx.screens.night = {
       return `<div class="screen child soon" data-act="night-touch">
         ${parentCorner('#3B2F4F', '#C9834F', 0.3)}
         <div class="sun low" aria-hidden="true"></div>
-        <div class="soon-inner">${animalSVG(sleepAnimal(ctx.s), { size: 280, asleep: true })}
-          <h1>Le soleil se lève…</h1><p>${cap(ANIMALS[sleepAnimal(ctx.s)].art)} dort encore un peu. Reste au lit, c'est bientôt.</p></div>
+        <div class="soon-inner">${animalSVG(sleepAnimal(ctx.s), { size: 300, asleep: true, label: ANIMALS[sleepAnimal(ctx.s)].label + ' endormi' })}</div>
       </div>`;
     }
     // Trois modes, et rien d'autre que l'animal endormi (pas de texte, pas de lueur colorée) :
