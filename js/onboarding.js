@@ -246,7 +246,7 @@ ctx.screens['onb-moon'] = {
   unmount() { clearTimeout(practiceTimer); practiceTimer = null; },
 };
 
-ctx.actions['onb-finish'] = async () => { ctx.s.onboarded = true; ctx.s.guide = { ...(ctx.s.guide || {}), clock: true }; await save(); requestPersistence(); go('onb-ready'); };
+ctx.actions['onb-finish'] = async () => { ctx.s.onboarded = true; ctx.s.guide = { ...(ctx.s.guide || {}), clock: true }; await save(); requestPersistence(); go('tour', { i: 0, from: 'onb' }); };
 
 ctx.screens['onb-ready'] = {
   render() {

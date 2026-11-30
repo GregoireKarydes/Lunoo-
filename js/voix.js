@@ -8,10 +8,11 @@
 // Le fichier échangé est un .txt (accepté partout par le partage) qui contient du JSON.
 // Code lu aussi par Safari 12 : pas de ?. ni ??.
 import { ctx, esc, go, render, save } from './ctx.js';
-import { BUILTIN_STORIES, storyPage, storyMinutes, ICONS } from './data.js';
+import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS } from './data.js';
 import { animalSVG, icon, moonSVG } from './animal.js';
 import { audio } from './store.js';
-import { recKey } from './narrator.js';
+import { recKey, newVersion, sameVoice, removeVersion, library } from './narrator.js';
+import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
 import { audioContext } from './sound.js';
 import { parentLayout, toast, confirmBox } from './ui.js';
 import { relayOn, newBox, listBox, fetchItem, deleteItem, closeBox, sendToBox } from './boite.js';
@@ -24,11 +25,16 @@ export const isApple = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAge
 const canRecord = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
 function appUrl() { return location.href.split('#')[0].split('?')[0]; }
-// Avec la boîte aux lettres, le lien porte aussi l'adresse de la boîte (b) et la clé de chiffrement (k).
+// Lien d'invitation. Avec la boîte aux lettres, il porte l'adresse de la boîte (b) et la clé de chiffrement (k),
+// et, si le parent l'a précisé, le nom du proche (n) et les histoires à lire (s).
 // Tout est après le # : rien de tout ça n'est envoyé au serveur qui héberge Lunoo.
-export function recorderLink(childName) {
+export function recorderLink(childName, opts = {}) {
   const box = relayOn() && ctx.s.boite;
-  return appUrl() + '#voix=' + encodeURIComponent(childName || '') + (box ? '&b=' + box.id + '&k=' + box.k : '');
+  let h = '#voix=' + encodeURIComponent(childName || '');
+  if (box) h += '&b=' + box.id + '&k=' + box.k;
+  if (opts.name) h += '&n=' + encodeURIComponent(opts.name);
+  if (opts.stories && opts.stories.length) h += '&s=' + opts.stories.map(encodeURIComponent).join(',');
+  return appUrl() + h;
 }
 
 function slug(t) {
@@ -104,12 +110,15 @@ export async function importVoiceText(text) {
     throw new Error('Cette histoire n’existe pas dans cette version de Lunoo. Mettez la tablette à jour.');
   }
   const title = storyPage(story.title, ctx.s.child);
-  const old = ctx.s.recordings[story.id];
-  if (old && !(await confirmBox(`« ${title} » a déjà la voix de ${old.voice}. La remplacer par celle de ${data.voice} ?`, 'Remplacer'))) return null;
-  for (let k = 0; k < data.pages.length; k++) await audio.set(recKey(story.id, k), dataUrlToBlob(data.pages[k]));
-  ctx.s.recordings[story.id] = { voice: data.voice || 'Famille', pages: data.pages.length, date: data.date || new Date().toISOString(), from: 'proche' };
+  const voice = (data.voice || 'Famille').trim();
+  // Une même histoire peut avoir plusieurs voix ; seule la même personne remplace sa version précédente.
+  const old = sameVoice(ctx.s, story.id, voice);
+  if (old && !(await confirmBox(`${voice} a déjà raconté « ${title} ». Remplacer l’ancien enregistrement par celui-ci ?`, 'Remplacer'))) return null;
+  const v = newVersion(ctx.s, story.id, { voice, pages: data.pages.length, date: data.date, from: 'proche' });
+  for (let k = 0; k < data.pages.length; k++) await audio.set(recKey(story.id, k, v.id), dataUrlToBlob(data.pages[k]));
+  if (old) await removeVersion(ctx.s, story.id, old.id);
   await save();
-  return { title, voice: data.voice || 'Famille' };
+  return { title, voice };
 }
 
 function qrSvg(text, size) {
@@ -135,10 +144,9 @@ const step = (n, title, body) => `<div class="voix-step"><span class="voix-n">${
 
 // ================= Côté tablette =================
 
-// Boîte aux lettres : état en mémoire (la liste est redemandée au relais à chaque visite).
+// ---------- Boîte aux lettres : les histoires reçues ----------
 const inbox = { state: 'idle', items: [], error: '', at: 0 };
-let previewAudio = null, previewItem = null;
-const previewCache = {}; // item -> texte déchiffré (évite de retélécharger après « Écouter »)
+const itemText = {};   // item -> contenu déchiffré (évite de retélécharger)
 
 async function ensureBox() {
   if (!relayOn() || ctx.s.boite) return false;
@@ -173,87 +181,126 @@ function ago(t) {
   return d === 1 ? 'hier' : `il y a ${d} jours`;
 }
 
-function inboxCard() {
-  if (inbox.state === 'idle' || (inbox.state === 'loading' && !inbox.items.length)) {
-    return `<div class="card inbox"><span class="label">Boîte aux lettres</span><span class="muted">Vérification du courrier…</span></div>`;
-  }
-  const refresh = `<button type="button" class="btn ghost sm" data-act="voix-check" ${inbox.state === 'loading' ? 'disabled' : ''}>${inbox.state === 'loading' ? 'Vérification…' : 'Relever le courrier'}</button>`;
-  if (inbox.state === 'error') {
-    return `<div class="card inbox"><span class="label">Boîte aux lettres</span><span class="muted">${esc(inbox.error)}</span>${refresh}</div>`;
-  }
+function receivedBlock() {
+  if (!relayOn() || !ctx.s.boite) return '';
+  const name = esc(ctx.s.child.name || 'votre enfant');
+  const refresh = `<button type="button" class="link-btn small" data-act="voix-check" ${inbox.state === 'loading' ? 'disabled' : ''}>${inbox.state === 'loading' ? 'Vérification…' : 'Relever le courrier'}</button>`;
   if (!inbox.items.length) {
-    return `<div class="card inbox"><span class="label">Boîte aux lettres</span><span class="muted">Pas de nouvelle histoire pour l’instant. Elles arrivent ici dès que le proche touche « Envoyer ».</span>${refresh}</div>`;
+    const msg = inbox.state === 'error' ? esc(inbox.error) : (inbox.state === 'ok' ? 'Pas de nouvelle histoire pour l’instant. Elles arrivent ici dès qu’un proche touche « Envoyer ».' : 'Vérification du courrier…');
+    return `<div class="card recv empty"><div class="card-row"><span class="label">Histoires reçues</span>${refresh}</div><span class="muted">${msg}</span></div>`;
   }
-  const child = ctx.s.child;
-  return `<div class="card inbox has-mail"><span class="label">Boîte aux lettres · ${inbox.items.length} nouvelle${inbox.items.length > 1 ? 's' : ''} histoire${inbox.items.length > 1 ? 's' : ''}</span>
+  return `<div class="card recv has-mail">
+    <div class="card-row"><span class="label">Histoires reçues · ${inbox.items.length}</span>${refresh}</div>
+    <span class="muted small">Écoutez-la si vous le souhaitez (vous pouvez avancer ou reculer), puis offrez-la à ${name} quand vous voulez, même en cours d’écoute. Elle n’apparaît sur son écran qu’après votre accord.</span>
     ${inbox.items.map((it) => {
       const m = it.meta || {};
+      if (m.broken) return `<div class="recv-item"><div class="grow"><strong>Message illisible</strong><span class="muted small">Envoyé avec un ancien lien</span></div><button type="button" class="mini-btn" data-act="voix-refuse" data-v="${it.item}">${icon(ICONS.trash, 16)}Supprimer</button></div>`;
       const st = BUILTIN_STORIES.find((x) => x.id === m.storyId);
-      const title = st ? storyPage(st.title, child) : (m.title || 'Histoire');
-      if (m.broken) return `<div class="inbox-item"><div class="grow"><strong>Message illisible</strong><span class="muted small">Envoyé avec un ancien lien</span></div><button type="button" class="mini-btn" data-act="voix-refuse" data-v="${it.item}" aria-label="Supprimer">${icon(ICONS.trash, 16)}</button></div>`;
-      return `<div class="inbox-item">
-        <span class="thumb sm" style="background:${st ? st.bg : '#EEEBFB'}">${animalSVG(st && st.animal !== 'self' ? st.animal : 'hibou', { size: 46 })}</span>
-        <div class="grow"><strong>${esc(title)}</strong><span class="muted small">Voix de ${esc(m.voice || 'un proche')} · ${ago(it.date)}</span></div>
-        <div class="inbox-acts">
-          <button type="button" class="mini-btn" data-act="voix-listen" data-v="${it.item}">${icon(ICONS.play, 16)}Écouter</button>
-          <button type="button" class="mini-btn rec" data-act="voix-accept" data-v="${it.item}">${icon(ICONS.check, 16)}Ajouter</button>
-          <button type="button" class="mini-btn" data-act="voix-refuse" data-v="${it.item}" aria-label="Refuser">${icon(ICONS.trash, 16)}</button>
+      const title = st ? storyPage(st.title, ctx.s.child) : (m.title || 'Histoire');
+      const on = trackOn('in:' + it.item);
+      return `<div class="recv-item">
+        <span class="thumb sm" style="background:${st ? st.bg : '#EEEBFB'}">${animalSVG(st ? st.animal : 'hibou', { size: 50 })}</span>
+        <div class="grow"><strong>${esc(title)}</strong>
+          <span class="muted small">${icon(ICONS.coeur, 14)} Racontée par ${esc(m.voice || 'un proche')} · ${ago(it.date)}${st ? ` · environ ${storyMinutes(st.pages)} min` : ''}</span>
         </div>
+        <div class="recv-acts">
+          <button type="button" class="mini-btn ${on ? 'on' : ''}" data-act="voix-listen" data-v="${it.item}">${icon(on ? ICONS.close : ICONS.play, 16)}${on ? 'Fermer le lecteur' : 'Écouter'}</button>
+          <button type="button" class="btn primary sm" data-act="voix-accept" data-v="${it.item}">${icon(ICONS.check, 18)}L’offrir à ${name}</button>
+          <button type="button" class="link-btn small" data-act="voix-refuse" data-v="${it.item}">Ne pas garder</button>
+        </div>
+        ${trackBar('in:' + it.item)}
       </div>`;
     }).join('')}
-    ${refresh}</div>`;
-}
-
-function linkStep(link) {
-  return `<div class="voix-link">
-    ${qrSvg(link, 196)}
-    <div class="voix-link-txt">
-      <span>À côté de vous ? Il <strong>vise ce carré avec l’appareil photo</strong> de son téléphone.</span>
-      <span>Il habite loin ? Envoyez-lui le lien par SMS, WhatsApp ou mail :</span>
-      <div class="pair"><button type="button" class="btn primary" data-act="voix-share">${icon(ICONS.upload, 20)}Envoyer le lien</button><button type="button" class="btn ghost sm" data-act="voix-copy">Copier</button></div>
-    </div>
   </div>`;
 }
 
-const fileImport = (label) => `<div><button type="button" class="btn ${label ? 'ghost sm' : 'primary'}" data-act="voix-import">${icon(ICONS.download, 20)}${label || 'Ajouter la voix reçue'}</button></div>
+// ---------- Demander une histoire : 3 étapes ----------
+// inv : { step: 1|2|3, name, mode: 'proche' | 'moi', stories: [] }
+let inv = null;
+const NAMES = ['Maman', 'Papa', 'Mamie', 'Papi', 'Tata', 'Tonton', 'Parrain', 'Marraine'];
+function newInvite(storyId, name) { inv = { step: name ? 2 : 1, name: name || '', mode: 'moi', stories: storyId ? [storyId] : [] }; }
+
+function inviteMessage() {
+  const child = ctx.s.child.name || 'notre enfant';
+  const who = inv.name ? `Coucou ${inv.name} ! ` : '';
+  const titles = inv.mode === 'moi' ? inv.stories.map((id) => { const st = BUILTIN_STORIES.find((x) => x.id === id); return st ? '« ' + storyPage(st.title, ctx.s.child) + ' »' : ''; }).filter(Boolean) : [];
+  const what = titles.length ? (titles.length > 1 ? `ces histoires : ${titles.join(', ')}` : `l’histoire ${titles[0]}`) : 'une histoire (tu choisis celle que tu préfères)';
+  return `${who}${child} aimerait entendre ta voix le soir avant de dormir. Tu veux bien lui enregistrer ${what} ? Ouvre ce lien sur ton téléphone : tout est expliqué, il n’y a rien à installer, ça prend quelques minutes.`;
+}
+const inviteLink = () => recorderLink(ctx.s.child.name, { name: inv.name, stories: inv.mode === 'moi' ? inv.stories : [] });
+
+function inviteBlock() {
+  if (!inv) newInvite();
+  const name = esc(ctx.s.child.name || 'votre enfant');
+  const who = esc(inv.name || 'le proche');
+  const dots = `<div class="inv-dots">${[1, 2, 3].map((n) => `<span class="${n <= inv.step ? 'on' : ''}">${n}</span>`).join('<i></i>')}</div>`;
+  let body;
+  if (inv.step === 1) {
+    body = `<h3>Qui va raconter l’histoire ?</h3>
+      <p class="muted">Son nom s’affichera sur l’histoire, pour que ${name} sache qui lui raconte.</p>
+      <input id="inv-name" class="input big" type="text" maxlength="30" placeholder="Mamie, Papa, Tonton Paul…" value="${esc(inv.name)}" autocomplete="off">
+      <div class="chips">${NAMES.map((n) => `<button type="button" class="chip ${inv.name === n ? 'sel' : ''}" data-act="inv-pickname" data-v="${n}">${n}</button>`).join('')}</div>
+      <div class="inv-foot"><span></span><button type="button" class="btn primary" data-act="inv-next1">Suivant</button></div>`;
+  } else if (inv.step === 2) {
+    const lib = library(ctx.s).filter((x) => x.kind === 'builtin');
+    const todo = lib.filter((x) => !x.versions.length), done = lib.filter((x) => x.versions.length);
+    const row = (st) => { const on = inv.stories.indexOf(st.id) >= 0; const by = st.versions.map((v) => v.voice).join(', '); return `
+      <button type="button" class="inv-story ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
+        <span class="thumb sm" style="background:${st.bg}">${animalSVG(st.animal, { size: 44 })}</span>
+        <span class="grow"><strong>${esc(st.title)}</strong><span class="muted small">${storyLength(st.minutes).label} · ${st.minutes} min${by ? ` · déjà racontée par ${esc(by)}` : ' · pas encore de voix'}</span></span>
+        <span class="inv-check">${on ? icon(ICONS.check, 18) : ''}</span></button>`; };
+    body = `<h3>Quelle histoire à lire ?</h3>
+      <div class="wz-grid g2">
+        <button type="button" class="wz-tile ${inv.mode === 'moi' ? 'sel' : ''}" data-act="inv-mode" data-v="moi">${icon(ICONS.list, 34)}<strong>Je choisis</strong><span>${who} pourra enregistrer seulement l’histoire (ou les histoires) que vous cochez</span></button>
+        <button type="button" class="wz-tile ${inv.mode === 'proche' ? 'sel' : ''}" data-act="inv-mode" data-v="proche">${icon(ICONS.famille, 34)}<strong>${who} choisit librement</strong><span>toutes les histoires, autant que l’envie le dit</span></button>
+      </div>
+      ${inv.mode === 'moi' ? `<div class="inv-list">
+        ${todo.length ? `<span class="label">Pas encore de voix</span>${todo.map(row).join('')}` : ''}
+        ${done.length ? `<span class="label">Déjà racontées (une autre voix, c’est bien aussi)</span>${done.map(row).join('')}` : ''}
+      </div>` : ''}
+      <div class="inv-foot"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>
+        <button type="button" class="btn primary" data-act="inv-next2" ${inv.mode === 'moi' && !inv.stories.length ? 'disabled' : ''}>Suivant</button></div>`;
+  } else {
+    const link = inviteLink();
+    body = `<h3>Envoyez le lien à ${who}</h3>
+      <div class="voix-link">
+        ${qrSvg(link, 196)}
+        <div class="voix-link-txt">
+          <span><strong>À côté de vous ?</strong> ${who} vise ce carré avec l’appareil photo de son téléphone.</span>
+          <span><strong>Loin ?</strong> Envoyez-lui ce message par SMS, WhatsApp ou mail :</span>
+          <p class="inv-msg">${esc(inviteMessage())}</p>
+          <div class="pair"><button type="button" class="btn primary" data-act="voix-share">${icon(ICONS.upload, 20)}Envoyer le lien</button><button type="button" class="btn ghost sm" data-act="voix-copy">Copier</button></div>
+        </div>
+      </div>
+      <div class="inv-next">
+        <strong>Et ensuite ?</strong>
+        <span>${who} lit l’histoire page par page sur son téléphone, se réécoute, puis touche « Envoyer ».${relayOn() ? ` L’histoire arrive ici, dans « Histoires reçues », chiffrée : personne d’autre ne peut l’écouter.` : ` Il vous envoie un fichier, que vous ajoutez ici.`} Vous l’écoutez en entier, puis vous l’offrez à ${name}.</span>
+      </div>
+      <div class="inv-foot"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>
+        <button type="button" class="btn ghost" data-act="inv-new">Demander à quelqu’un d’autre</button></div>`;
+  }
+  return `<div class="card invite">${dots}${body}</div>`;
+}
+
+const fileImport = () => `<button type="button" class="link-btn small" data-act="voix-import">${icon(ICONS.download, 16)}J’ai reçu un fichier</button>
   <input type="file" id="voix-file" accept=".txt,.json,text/plain,application/json" hidden>`;
 
 ctx.screens['p-voix'] = {
-  render() {
-    const name = ctx.s.child.name || 'votre enfant';
-    const box = relayOn() && ctx.s.boite;
-    const link = recorderLink(ctx.s.child.name);
-    const fam = Object.keys(ctx.s.recordings).filter((id) => ctx.s.recordings[id].from === 'proche');
-    const intro = `<p class="lead muted">Un proche (papa, mamie, parrain…) enregistre une histoire sur <strong>son téléphone</strong>${box ? ', et elle arrive toute seule ici' : ', puis vous l’envoie'}. ${esc(name)} l’écoutera avec sa voix. Aucune application à installer, aucun compte.</p>`;
-    let steps;
-    if (relayOn() && !box) {
-      steps = `<div class="card"><span class="muted">Préparation de votre lien d’invitation…</span></div>`;
-    } else if (box) {
-      steps = `${inboxCard()}
-      <div class="voix-steps">
-        ${step(1, 'Invitez un proche', linkStep(link))}
-        ${step(2, 'Il enregistre, puis touche « Envoyer »', `<span class="muted">Lunoo le guide page par page. Sa voix est <strong>chiffrée sur son téléphone</strong> : personne d’autre que cette tablette ne peut l’écouter. Il faut juste un peu d’Internet ici pour la recevoir (un partage de connexion suffit).</span>`)}
-        ${step(3, 'Vous l’écoutez, puis vous l’ajoutez', `<span class="muted">Rien n’arrive à ${esc(name)} sans votre accord. Les histoires non relevées sont effacées du relais après 14 jours.</span>`)}
-      </div>
-      <div class="card">
-        <span class="label">Autres options</span>
-        <span class="muted small">Le proche vous a envoyé un fichier (sans Internet, par exemple) ?</span>
-        ${fileImport('Ajouter un fichier reçu')}
-        <span class="muted small">Le lien a circulé trop largement ? Créez-en un nouveau : l’ancien ne marchera plus.</span>
-        <div><button type="button" class="link-btn small" data-act="voix-newlink">Créer un nouveau lien</button></div>
-      </div>`;
-    } else {
-      steps = `<div class="voix-steps">
-        ${step(1, 'Donnez le lien au proche', linkStep(link))}
-        ${step(2, 'Il enregistre sur son téléphone', `<span class="muted">Lunoo le guide : il choisit une histoire, la lit page par page, puis touche « Envoyer à la tablette » et vous l’envoie (AirDrop, SMS, WhatsApp, mail…). Comptez quelques minutes.</span>`)}
-        ${step(3, 'Vous recevez un fichier : ajoutez-le ici', `
-          <span class="muted">Sur cette tablette, ouvrez le message reçu, touchez le fichier, puis <strong>Partager › Enregistrer dans Fichiers</strong>. Revenez ensuite ici :</span>
-          ${fileImport()}`)}
-      </div>`;
-    }
-    const body = `${intro}${steps}
-      ${fam.length ? `<div class="card"><span class="label">Déjà reçues</span>${fam.map((id) => { const st = BUILTIN_STORIES.find((s) => s.id === id); return st ? `<span>${icon(ICONS.coeur, 18)} ${esc(storyPage(st.title, ctx.s.child))} · voix de ${esc(ctx.s.recordings[id].voice)}</span>` : ''; }).join('')}</div>` : ''}`;
-    return parentLayout('p-voix', 'Voix d’un proche', body);
+  render(p) {
+    if (p && (p.invite || p.story) && p.fresh !== false) { newInvite(p.story, p.name); p.fresh = false; }
+    if (!inv) newInvite();
+    const body = `${receivedBlock()}
+      ${relayOn() && !ctx.s.boite ? '<div class="card"><span class="muted">Préparation de votre lien d’invitation…</span></div>' : inviteBlock()}
+      <details class="card howto"><summary>Comment ça marche ?</summary>
+        <ol>
+          <li><strong>Vous invitez un proche</strong> avec un lien (SMS, WhatsApp, mail) ou un QR code. Pas d’application, pas de compte.</li>
+          <li><strong>Il lit l’histoire</strong> à voix haute sur son téléphone, page par page, comme au bord du lit. Il peut se réécouter et recommencer une page.</li>
+          <li><strong>Il touche « Envoyer »</strong> : l’histoire arrive dans « Histoires reçues »${relayOn() ? ', chiffrée' : ''}.</li>
+          <li><strong>Vous l’écoutez en entier</strong>, puis vous l’offrez à ${esc(ctx.s.child.name || 'votre enfant')}. Une même histoire peut avoir plusieurs voix.</li>
+        </ol>
+      </details>
+      <div class="voix-more">${fileImport()}${relayOn() && ctx.s.boite ? '<button type="button" class="link-btn small" data-act="voix-newlink">Désactiver les anciens liens</button>' : ''}</div>`;
+    return parentLayout('p-voix', 'Demander à un proche', body);
   },
   mount(el) {
     const f = el.querySelector('#voix-file');
@@ -263,66 +310,72 @@ ctx.screens['p-voix'] = {
       toast('Ajout de la voix…');
       try {
         const r = await importVoiceFile(file);
-        if (r) { toast(`« ${r.title} » sera lue avec la voix de ${r.voice} !`); render(); }
+        if (r) { toast(`« ${r.title} » est maintenant racontée par ${r.voice} !`); render(); }
       } catch (e) { toast(e.message || 'Ce fichier n’a pas pu être ajouté.'); }
     };
+    const n = el.querySelector('#inv-name');
+    if (n) { n.oninput = () => { inv.name = n.value; }; n.onkeydown = (e) => { if (e.key === 'Enter') ctx.actions['inv-next1'](); }; }
     if (!relayOn()) return;
     if (!ctx.s.boite) { ensureBox().then(() => { if (ctx.route === 'p-voix') render(); }); return; }
     // Relève automatique en arrivant sur l'écran (au plus une fois par minute).
     if (Date.now() - inbox.at >= 60000) checkInbox(true).then(() => { if (ctx.route === 'p-voix') render(); });
   },
-  unmount() { stopPreview(); },
+  unmount() { if (ctx.route !== 'p-voix') stopTrack(); },
 };
 
-function stopPreview() {
-  if (previewAudio) { previewAudio.pause(); URL.revokeObjectURL(previewAudio.src); previewAudio = null; }
-  previewItem = null;
-}
+ctx.actions['inv-pickname'] = (b) => { inv.name = b.dataset.v; render(); };
+ctx.actions['inv-next1'] = () => {
+  const i = document.getElementById('inv-name');
+  if (i) inv.name = i.value.trim();
+  if (!inv.name) { toast('Écrivez qui va raconter (Mamie, Papa…)'); if (i) i.focus(); return; }
+  inv.step = 2; render();
+};
+ctx.actions['inv-mode'] = (b) => { inv.mode = b.dataset.v; render(); };
+ctx.actions['inv-story'] = (b) => {
+  const i = inv.stories.indexOf(b.dataset.v);
+  if (i >= 0) inv.stories.splice(i, 1); else inv.stories.push(b.dataset.v);
+  render();
+};
+ctx.actions['inv-next2'] = () => { inv.step = 3; render(); };
+ctx.actions['inv-back'] = () => { inv.step = Math.max(1, inv.step - 1); render(); };
+ctx.actions['inv-new'] = () => { newInvite(); render(); };
 
+function stopListen() { stopTrack(); }
 async function getItemText(item) {
-  if (!previewCache[item]) previewCache[item] = await fetchItem(ctx.s.boite, item);
-  return previewCache[item];
+  if (!itemText[item]) itemText[item] = await fetchItem(ctx.s.boite, item);
+  return itemText[item];
 }
-
 function busy(b, label) { if (b) { b.disabled = true; b.dataset.old = b.innerHTML; b.textContent = label; } }
 function unbusy(b) { if (b && b.dataset.old) { b.disabled = false; b.innerHTML = b.dataset.old; } }
 
 ctx.actions['voix-check'] = (b) => { busy(b, 'Vérification…'); checkInbox(true).then(() => render()); };
 
-ctx.actions['voix-listen'] = async (b) => {
-  const item = b.dataset.v;
-  if (previewAudio && previewItem === item) { stopPreview(); return; }
-  stopPreview();
-  busy(b, 'Téléchargement…');
-  try {
-    const data = JSON.parse(await getItemText(item));
-    const a = new Audio(URL.createObjectURL(dataUrlToBlob(data.pages[0])));
-    previewAudio = a; previewItem = item;
-    a.onended = stopPreview;
-    await a.play();
-    toast('Première page de l’histoire. Touchez de nouveau « Écouter » pour arrêter.');
-  } catch (e) { toast('Impossible d’écouter : ' + (e.message || e)); }
-  unbusy(b);
+// Écouter l'histoire reçue avec le lecteur (temps, ±15 s, barre), avant ou pendant qu'on décide.
+ctx.actions['voix-listen'] = (b) => {
+  const item = b.dataset.v, key = 'in:' + item;
+  if (trackOn(key)) { stopTrack(); return render(); }
+  openTrack(key, async () => JSON.parse(await getItemText(item)).pages.map(dataUrlToBlob), () => { if (ctx.route === 'p-voix') render(); })
+    .catch((e) => toast('Impossible d’écouter : ' + (e.message || e)));
 };
 
 ctx.actions['voix-accept'] = async (b) => {
   const item = b.dataset.v;
-  stopPreview();
+  stopListen();
   busy(b, 'Ajout…');
   try {
     const r = await importVoiceText(await getItemText(item));
-    if (!r) { unbusy(b); return; } // le parent a gardé l'ancienne voix
+    if (!r) { unbusy(b); return; }
     await deleteItem(ctx.s.boite, item).catch(() => {});
-    delete previewCache[item];
+    delete itemText[item];
     inbox.items = inbox.items.filter((x) => x.item !== item);
-    toast(`« ${r.title} » sera lue avec la voix de ${r.voice} !`);
+    toast(`C’est fait : « ${r.title} », racontée par ${r.voice}, est sur l’écran de ${ctx.s.child.name || 'votre enfant'} !`);
     render();
   } catch (e) { toast(e.message || 'Cette histoire n’a pas pu être ajoutée.'); unbusy(b); }
 };
 
 ctx.actions['voix-refuse'] = async (b) => {
-  if (!(await confirmBox('Supprimer cette histoire sans l’ajouter ?', 'Supprimer'))) return;
-  stopPreview();
+  if (!(await confirmBox('Ne pas garder cette histoire ? Elle sera effacée.', 'Effacer'))) return;
+  stopListen();
   try {
     await deleteItem(ctx.s.boite, b.dataset.v);
     inbox.items = inbox.items.filter((x) => x.item !== b.dataset.v);
@@ -331,24 +384,22 @@ ctx.actions['voix-refuse'] = async (b) => {
 };
 
 ctx.actions['voix-newlink'] = async () => {
-  if (!(await confirmBox('Créer un nouveau lien ? Les proches qui ont l’ancien ne pourront plus envoyer d’histoire : il faudra leur renvoyer le nouveau.', 'Nouveau lien'))) return;
+  if (!(await confirmBox('Désactiver tous les liens déjà envoyés ? Les proches qui les ont ne pourront plus envoyer d’histoire : il faudra leur en renvoyer un.', 'Désactiver'))) return;
   const old = ctx.s.boite;
-  if (inbox.items.length && !(await confirmBox(`${inbox.items.length} histoire(s) attendent encore dans la boîte et seront perdues. Continuer ?`, 'Continuer'))) return;
+  if (inbox.items.length && !(await confirmBox(`${inbox.items.length} histoire(s) reçue(s) n’ont pas encore été ajoutées et seront perdues. Continuer ?`, 'Continuer'))) return;
   try { await closeBox(old); } catch (e) { toast('Le relais ne répond pas : réessayez avec Internet.'); return; }
   ctx.s.boite = await newBox();
   inbox.items = []; inbox.state = 'ok'; inbox.at = Date.now();
   await save();
-  toast('Nouveau lien créé : envoyez-le à vos proches.');
+  toast('C’est fait : les anciens liens ne marchent plus.');
   render();
 };
 
 ctx.actions['voix-import'] = () => document.getElementById('voix-file').click();
-ctx.actions['voix-copy'] = () => copyText(recorderLink(ctx.s.child.name)).then(() => toast('Lien copié : collez-le dans un message'), () => toast('Copie impossible'));
+ctx.actions['voix-copy'] = () => copyText(inviteMessage() + '\n' + inviteLink()).then(() => toast('Message et lien copiés : collez-les dans un SMS ou WhatsApp'), () => toast('Copie impossible'));
 ctx.actions['voix-share'] = () => {
   const name = ctx.s.child.name || 'notre enfant';
-  const url = recorderLink(ctx.s.child.name);
-  const text = `Tu veux enregistrer une histoire pour ${name} ? Ouvre ce lien sur ton téléphone, tout est expliqué, ça prend quelques minutes :`;
-  if (navigator.share) navigator.share({ title: 'Une histoire pour ' + name, text, url }).catch(() => {});
+  if (navigator.share) navigator.share({ title: 'Une histoire pour ' + name, text: inviteMessage(), url: inviteLink() }).catch(() => {});
   else ctx.actions['voix-copy']();
 };
 
@@ -364,41 +415,59 @@ ctx.screens['rv-hello'] = {
         <h1>Ce téléphone ne peut pas enregistrer</h1>
         <p class="lead">Ouvrez ce lien sur un téléphone plus récent (iPhone sous iOS 14.3 ou plus, ou Android avec Chrome).</p></div></div>`;
     }
+    const chosen = (r.stories || []).map((id) => BUILTIN_STORIES.find((x) => x.id === id)).filter(Boolean);
+    const one = chosen.length === 1 ? storyPage(chosen[0].title, { name: r.child }) : '';
     return `<div class="screen rv">${remoteHead(1)}<div class="rv-body">
       <div class="rv-hero">${animalSVG('hibou', { size: 110 })}</div>
-      <h1>Une histoire pour ${child}</h1>
-      <p class="lead">Vous allez lire une courte histoire à voix haute. ${child} l’écoutera le soir sur sa tablette, avec <strong>votre voix</strong>.</p>
-      <label class="label" for="rv-voice">Comment ${child} vous appelle-t-il ?</label>
-      <input id="rv-voice" class="input" type="text" maxlength="30" placeholder="Mamie, Papi, Tonton…" value="${esc(r.voice || '')}" autocomplete="off">
-      <button type="button" class="btn primary xl" data-act="rv-hello-next">Continuer</button>
-      <span class="muted small">${hasBox() ? 'Votre voix est chiffrée sur ce téléphone : seule la tablette de ' + child + ' pourra l’écouter.' : 'Rien n’est envoyé sur Internet : le fichier part seulement quand vous l’envoyez vous-même.'}</span>
+      <h1>${r.invited ? `Bonjour ${esc(r.invited)} !` : `Une histoire pour ${child}`}</h1>
+      <p class="lead">${child} aimerait entendre <strong>votre voix</strong> le soir, avant de dormir.
+        ${one ? `Vous allez lui lire « ${esc(one)} ».` : (chosen.length > 1 ? `On vous propose ${chosen.length} histoires : vous choisirez celle que vous voulez lire.` : 'Vous allez choisir une histoire et la lire à voix haute.')}</p>
+      <div class="rv-how">
+        <span>${icon(ICONS.mic, 20)} Vous lisez une page à la fois, à voix douce, comme au bord du lit.</span>
+        <span>${icon(ICONS.play, 20)} Vous pouvez vous réécouter et recommencer une page.</span>
+        <span>${icon(ICONS.upload, 20)} À la fin, vous touchez « Envoyer ». C’est tout.</span>
+      </div>
+      <label class="label" for="rv-voice">${r.invited ? 'Votre nom sur l’histoire' : `Comment ${child} vous appelle ?`}</label>
+      <input id="rv-voice" class="input" type="text" maxlength="30" placeholder="Mamie, Papi, Tonton…" value="${esc(r.voice || r.invited || '')}" autocomplete="off">
+      <button type="button" class="btn primary xl" data-act="rv-hello-next">${one ? 'Commencer la lecture' : 'Continuer'}</button>
+      <span class="muted small">Conseil : un endroit calme, le téléphone à une main de votre bouche. ${hasBox() ? 'Votre voix est chiffrée sur ce téléphone : seule la tablette de ' + child + ' pourra l’écouter.' : ''}</span>
     </div></div>`;
   },
 };
 ctx.actions['rv-hello-next'] = () => {
   const v = document.getElementById('rv-voice').value.trim();
-  if (!v) { toast('Écrivez comment l’enfant vous appelle'); return; }
+  if (!v) { toast('Écrivez votre nom (Mamie, Papi…)'); return; }
   ctx.remote.voice = v;
+  const ids = (ctx.remote.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
+  if (ids.length === 1 && !ctx.remote.doneIds.length) return go('p-studio', { id: ids[0] });
   go('rv-pick');
 };
 
 ctx.screens['rv-pick'] = {
   render() {
-    const child = { name: ctx.remote.child };
+    const r = ctx.remote, child = { name: r.child };
+    const only = (r.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
+    const list = (only.length ? BUILTIN_STORIES.filter((x) => only.indexOf(x.id) >= 0) : BUILTIN_STORIES.slice()).sort((a, b) => storyMinutes(a.pages) - storyMinutes(b.pages));
     return `<div class="screen rv">${remoteHead(2)}<div class="rv-body top">
-      <h1>Choisissez une histoire</h1>
-      <p class="muted">Les plus courtes sont en haut. Vous lirez une page à la fois.</p>
-      <div class="rv-list">${BUILTIN_STORIES.slice().sort((a, b) => storyMinutes(a.pages) - storyMinutes(b.pages)).map((s) => `
-        <button type="button" class="rv-story" data-go="p-studio" data-p='{"id":"${s.id}"}'>
-          <span class="thumb sm" style="background:${s.bg}">${animalSVG(s.animal === 'self' ? 'hibou' : s.animal, { size: 56 })}</span>
-          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong><span class="muted small">${s.pages.length} pages · environ ${storyMinutes(s.pages)} min</span></span>
+      <h1>${only.length ? 'Les histoires qu’on vous propose' : 'Choisissez une histoire'}</h1>
+      <p class="muted">${only.length ? 'Lisez celle que vous voulez, ou plusieurs, l’une après l’autre.' : 'Les plus courtes sont en haut. Vous lirez une page à la fois.'}</p>
+      <div class="rv-list">${list.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
+        <button type="button" class="rv-story ${done ? 'done' : ''}" data-go="p-studio" data-p='{"id":"${s.id}"}'>
+          <span class="thumb sm" style="background:${s.bg}">${animalSVG(s.animal, { size: 56 })}</span>
+          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong><span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
           ${icon(ICONS.next, 22)}
-        </button>`).join('')}</div>
+        </button>`; }).join('')}</div>
       <button type="button" class="link-btn small" data-go="rv-hello">Retour</button>
     </div></div>`;
   },
 };
 
+// Histoires que ce lien permet encore d'enregistrer : toutes si le parent a laissé le choix, sinon celles qu'il a choisies.
+function remoteLeft() {
+  const only = (ctx.remote.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
+  if (!only.length) return Infinity;
+  return only.filter((id) => ctx.remote.doneIds.indexOf(id) < 0).length;
+}
 let sendFile = null;      // { text, file, meta } prêt à partir
 let sent = false;         // déjà déposé dans la boîte (évite un double envoi)
 const hasBox = () => !!(ctx.remote && ctx.remote.box && relayOn());
@@ -422,7 +491,7 @@ ctx.screens['rv-send'] = {
           <div class="rv-hero ok">${icon(ICONS.check, 56)}</div>
           <h1>C’est envoyé, merci ${esc(r.voice)} !</h1>
           <p class="lead">${child} pourra bientôt écouter l’histoire avec votre voix. Ses parents la recevront dans Lunoo.</p>
-          <button type="button" class="btn primary xl" data-act="rv-again">Enregistrer une autre histoire</button>
+          ${remoteLeft() ? `<button type="button" class="btn primary xl" data-act="rv-again">${remoteLeft() === Infinity ? 'Enregistrer une autre histoire' : `Lire l’histoire suivante (encore ${remoteLeft()})`}</button>` : ''}
           <span class="muted small">Vous pouvez fermer cette page.</span>
         </div></div>`;
       }
@@ -487,6 +556,7 @@ async function upload() {
       status(`Envoi en cours… ${Math.round(p * 100)} %`);
     });
     sent = true;
+    if (ctx.remote.story && ctx.remote.doneIds.indexOf(ctx.remote.story.id) < 0) ctx.remote.doneIds.push(ctx.remote.story.id);
     render();
   } catch (e) {
     status(UPLOAD_ERRORS[e.code] || ('Le fichier n’a pas pu être préparé : ' + (e.message || e)));
@@ -532,5 +602,11 @@ export function remoteFromHash() {
   const b = /[#&]b=([A-Za-z0-9_-]{43})/.exec(location.hash);
   const k = /[#&]k=([A-Za-z0-9_-]{43})/.exec(location.hash);
   const box = b && k ? b[1] : null;
-  return { child: child.slice(0, 40), voice: '', story: null, takes: null, box, boxSaved: box, key: k ? k[1] : null };
+  const n = /[#&]n=([^&]*)/.exec(location.hash);
+  const st = /[#&]s=([^&]*)/.exec(location.hash);
+  const dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+  return {
+    child: child.slice(0, 40), voice: '', story: null, takes: null, box, boxSaved: box, key: k ? k[1] : null,
+    invited: n ? dec(n[1]).slice(0, 30) : '', stories: st ? st[1].split(',').map(dec).filter(Boolean) : [], doneIds: [],
+  };
 }

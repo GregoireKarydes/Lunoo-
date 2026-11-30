@@ -1,10 +1,10 @@
 // Lancer la nuit (ou la sieste) : une question à la fois, dans une petite fenêtre,
 // par-dessus l'écran de l'enfant ou l'espace parent. Les choix sont gardés pour la fois suivante :
 // dès la deuxième fois, un seul écran « Comme d'habitude ? » suffit.
-import { ctx, esc, save, launchNight, fmtDur } from './ctx.js';
+import { ctx, esc, go, save, launchNight, launchStories, fmtDur } from './ctx.js';
 import { ICONS, SOUNDS, storyLength } from './data.js';
 import { animalSVG, icon } from './animal.js';
-import { allStories } from './narrator.js';
+import { playable, recordedStoryCount } from './narrator.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
 
 const LIGHTS = [['off', 'Écran noir', 'Rien ne brille'], ['faible', 'Veilleuse très faible', 'Juste une lueur'], ['on', 'Veilleuse allumée', 'Une douce lumière']];
@@ -14,15 +14,22 @@ let W = null;   // état de l'assistant
 let el = null;  // fenêtre affichée
 
 const name = () => esc(ctx.s.child.name || 'l’enfant');
-const countKey = () => (W.type === 'sieste' ? 'napChoose' : 'choose');
 const dodo = () => (W.type === 'sieste' ? 'la sieste' : 'la nuit');
+const isFree = () => W.type === 'free';
+const COUNTS = [1, 2, 3, 4, 5];
 
+/**
+ * Ouvre l'assistant de lancement.
+ * type : 'soir' | 'sieste' (histoires puis la nuit) ou 'free' (histoires seules, puis retour à l'accueil).
+ */
 export function openLaunch(type = 'soir') {
-  type = type === 'sieste' ? 'sieste' : 'soir';
+  type = ['sieste', 'free'].includes(type) ? type : 'soir';
   const saved = (ctx.s.launch && ctx.s.launch[type]) || {};
-  const known = new Set(allStories(ctx.s).map((x) => x.id));
-  W = { type, mode: saved.mode || 'child', ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', sort: 'default' };
+  const known = new Set(playable(ctx.s).map((x) => x.key));
+  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all' };
   if (W.mode === 'pick' && !W.ids.length) W.mode = 'child';
+  if (isFree() && W.mode === 'none') W.mode = 'child';
+  if (W.mode === 'random' && !W.count) W.count = 2;
   W.step = saved.done ? 'recap' : 'stories';
   if (!el) {
     el = document.createElement('div');
@@ -42,7 +49,7 @@ function close() {
 function persist(done = false) {
   ctx.s.launch = ctx.s.launch || {};
   const prev = ctx.s.launch[W.type] || {};
-  ctx.s.launch[W.type] = { mode: W.mode, ids: [...W.ids], done: done || !!prev.done };
+  ctx.s.launch[W.type] = { mode: W.mode, ids: [...W.ids], count: W.count, done: done || !!prev.done };
   save();
 }
 
@@ -53,14 +60,16 @@ function to(step) {
   W.step = step;
   draw();
 }
-function after(step) { to(W.edit ? 'recap' : step); }
+function after(step) { to(W.edit || isFree() ? 'recap' : step); }
 
+const countLabel = (n) => (n ? `${n} histoire${n > 1 ? 's' : ''}` : 'sans limite');
 function storiesTxt() {
-  const n = ctx.s.stories[countKey()];
-  if (W.mode === 'child') return `${name()} choisit ${n} histoire${n > 1 ? 's' : ''}`;
+  if (!playable(ctx.s).length) return 'Pas encore d’histoire enregistrée';
+  if (W.mode === 'child') return `${name()} choisit ${W.count ? countLabel(W.count) : 'ses histoires, sans limite'}`;
+  if (W.mode === 'random') return `${countLabel(W.count)} au hasard`;
   if (W.mode === 'none' || !W.ids.length) return 'Sans histoire';
-  const st = allStories(ctx.s);
-  const min = W.ids.reduce((t, id) => t + ((st.find((x) => x.id === id) || {}).minutes || 0), 0);
+  const st = playable(ctx.s);
+  const min = W.ids.reduce((t, id) => t + ((st.find((x) => x.key === id) || {}).minutes || 0), 0);
   return `${W.ids.length} histoire${W.ids.length > 1 ? 's' : ''} choisie${W.ids.length > 1 ? 's' : ''}${min ? ` · environ ${min} min` : ''}`;
 }
 function soundTxt() {
@@ -74,59 +83,76 @@ function tile(attrs, inner, sel = false, cls = '') {
   return `<button type="button" class="wz-tile ${cls} ${sel ? 'sel' : ''}" aria-pressed="${sel}" ${attrs}>${inner}</button>`;
 }
 
+// Avertissement quand il n'y a pas assez d'histoires enregistrées pour ce qui est demandé.
+function stockWarning() {
+  const nStories = recordedStoryCount(ctx.s), nItems = playable(ctx.s).length;
+  if (W.mode === 'random' && W.count > nStories) {
+    return `<p class="wz-warn">${icon(ICONS.histoire, 18)}Seulement ${nStories} histoire${nStories > 1 ? 's ont' : ' a'} une voix pour l’instant : certaines risquent de passer plusieurs fois.</p>`;
+  }
+  if (W.mode === 'child' && W.count && W.count > nItems) {
+    return `<p class="wz-warn">${icon(ICONS.histoire, 18)}Il n’y a que ${nItems} histoire${nItems > 1 ? 's' : ''} avec une voix : ${name()} ne pourra pas en choisir ${W.count}.</p>`;
+  }
+  return '';
+}
+
+function noStories() {
+  return `<div class="wz-empty">${animalSVG('hibou', { size: 90, asleep: true })}
+    <strong>Aucune histoire n’a encore de voix</strong>
+    <span>Dans Lunoo, les histoires sont racontées par la famille. Demandez à un proche d’en enregistrer une : il lui suffit d’un téléphone.</span>
+    <button type="button" class="btn primary" data-w="ask-proche">${icon(ICONS.famille, 20)}Demander à un proche</button>
+  </div>`;
+}
+
 function body() {
   const s = ctx.s;
+  const items = playable(s);
   switch (W.step) {
     case 'stories': return {
-      q: 'Des histoires avant de dormir ?',
-      html: `<div class="wz-grid g3">
-        ${tile('data-w="mode" data-v="child"', `${icon(ICONS.histoire, 40)}<strong>${name()} choisit</strong><span>sur la tablette</span>`, W.mode === 'child')}
-        ${tile('data-w="mode" data-v="pick"', `${icon(ICONS.list, 40)}<strong>Je choisis</strong><span>maintenant</span>`, W.mode === 'pick')}
-        ${tile('data-w="mode" data-v="none"', `${icon(ICONS.nuit, 40)}<strong>Pas d’histoire</strong><span>dodo tout de suite</span>`, W.mode === 'none')}
+      q: isFree() ? 'Qui choisit les histoires ?' : 'Des histoires avant de dormir ?',
+      html: !items.length ? `${noStories()}${isFree() ? '' : `<div class="wz-grid g1">${tile('data-w="mode" data-v="none"', `${icon(ICONS.nuit, 34)}<strong>Pas d’histoire ce soir</strong><span>${dodo()} tout de suite</span>`, false)}</div>`}`
+        : `<div class="wz-grid ${isFree() ? 'g3' : 'g4'}">
+        ${tile('data-w="mode" data-v="child"', `${icon(ICONS.histoire, 40)}<strong>${name()} choisit</strong><span>sur la tablette, en touchant les images</span>`, W.mode === 'child')}
+        ${tile('data-w="mode" data-v="pick"', `${icon(ICONS.list, 40)}<strong>Je choisis</strong><span>maintenant, dans l’ordre</span>`, W.mode === 'pick')}
+        ${tile('data-w="mode" data-v="random"', `${icon(ICONS.star, 40)}<strong>Au hasard</strong><span>Lunoo varie les histoires et les voix</span>`, W.mode === 'random')}
+        ${isFree() ? '' : tile('data-w="mode" data-v="none"', `${icon(ICONS.nuit, 40)}<strong>Pas d’histoire</strong><span>${dodo()} tout de suite</span>`, W.mode === 'none')}
       </div>`,
     };
-    case 'count': return {
-      q: `Combien d’histoires ${name()} peut-il choisir ?`,
-      html: `<div class="wz-grid g3">${[1, 2, 3].map((n) => tile(`data-w="count" data-v="${n}"`, `<strong class="big-n">${n}</strong><span>histoire${n > 1 ? 's' : ''}</span>`, s.stories[countKey()] === n)).join('')}</div>`,
-    };
+    case 'count': {
+      const child = W.mode === 'child';
+      const opts = child ? COUNTS.concat([0]) : COUNTS;
+      return {
+        q: child ? `Combien d’histoires pour ${name()} ?` : 'Combien d’histoires au hasard ?',
+        sub: child ? `${name()} les choisit sur l’écran en touchant les images. « Sans limite » : autant d’histoires que l’envie le dit.` : `Parmi les ${recordedStoryCount(s)} histoires qui ont une voix.`,
+        html: `<div class="wz-grid g6">${opts.map((n) => tile(`data-w="count" data-v="${n}"`, n ? `<strong class="big-n">${n}</strong><span>histoire${n > 1 ? 's' : ''}</span>` : `<strong class="big-n">∞</strong><span>sans limite</span>`, W.count === n)).join('')}</div>${stockWarning()}`,
+        foot: `<button type="button" class="btn primary" data-w="count-ok">Suivant</button>`,
+      };
+    }
     case 'pick': {
-      const all = allStories(s);
-      // Voix disponibles : celles des proches (enregistrées) et la voix de la tablette.
-      const vOf = (x) => (x.recorded ? (x.voice || 'Famille') : 'Lunoo');
+      const vOf = (x) => x.voice;
       const voices = {};
-      all.forEach((x) => { voices[vOf(x)] = (voices[vOf(x)] || 0) + 1; });
-      const family = Object.keys(voices).filter((v) => v !== 'Lunoo').sort();
-      const nFamily = family.reduce((n, v) => n + voices[v], 0);
-      let list = all.filter((x) => (W.voice === 'all' ? true : W.voice === 'family' ? x.recorded : vOf(x) === W.voice));
+      items.forEach((x) => { voices[vOf(x)] = (voices[vOf(x)] || 0) + 1; });
+      let list = items.filter((x) => W.voice === 'all' || vOf(x) === W.voice);
       if (W.len !== 'all') list = list.filter((x) => x.minutes && storyLength(x.minutes).id === W.len);
-      if (W.sort !== 'default') list = [...list].sort((p, q) => ((p.minutes || 999) - (q.minutes || 999)) * (W.sort === 'long' ? -1 : 1));
-      const total = W.ids.reduce((t, id) => t + ((all.find((x) => x.id === id) || {}).minutes || 0), 0);
+      const total = W.ids.reduce((t, id) => t + ((items.find((x) => x.key === id) || {}).minutes || 0), 0);
       const chip = (w, v, label) => `<button type="button" class="chip ${W[w] === v ? 'sel' : ''}" aria-pressed="${W[w] === v}" data-w="f-${w}" data-v="${esc(v)}">${label}</button>`;
       return {
         q: 'Quelles histoires ?',
         sub: 'Touchez-les dans l’ordre de lecture.',
         html: `<div class="wz-filters">
-            <div class="wz-frow"><span class="label">Voix</span><div class="chips">
-              ${chip('voice', 'all', `Toutes (${all.length})`)}
-              ${nFamily ? chip('voice', 'family', `${icon(ICONS.mic, 16)}Voix des proches (${nFamily})`) : ''}
-              ${family.map((v) => chip('voice', v, `${esc(v)} (${voices[v]})`)).join('')}
-              ${chip('voice', 'Lunoo', `Voix Lunoo (${voices.Lunoo || 0})`)}
-            </div></div>
-            ${nFamily ? '' : '<span class="muted small wz-hint">Aucune voix de proche pour l’instant : enregistrez une histoire dans l’espace parent › Histoires.</span>'}
+            ${Object.keys(voices).length > 1 ? `<div class="wz-frow"><span class="label">Voix</span><div class="chips">
+              ${chip('voice', 'all', `Toutes (${items.length})`)}
+              ${Object.keys(voices).sort().map((v) => chip('voice', v, `${icon(ICONS.coeur, 14)}${esc(v)} (${voices[v]})`)).join('')}
+            </div></div>` : ''}
             <div class="wz-frow"><span class="label">Durée</span><div class="chips">
               ${chip('len', 'all', 'Toutes')}${chip('len', 'courte', 'Courtes')}${chip('len', 'moyenne', 'Moyennes')}${chip('len', 'longue', 'Longues')}
             </div></div>
-            <div class="wz-frow"><span class="label">Trier</span><div class="chips">
-              ${chip('sort', 'default', 'Par défaut')}${chip('sort', 'short', 'Plus courtes d’abord')}${chip('sort', 'long', 'Plus longues d’abord')}
-            </div></div>
-            ${s.playlists.length ? `<div class="wz-frow"><span class="label">Playlists</span><div class="chips">${s.playlists.map((pl) => `<button type="button" class="chip" data-w="pl" data-v="${esc(pl.id)}">${icon(ICONS.list, 16)}${esc(pl.name)}</button>`).join('')}</div></div>` : ''}
           </div>
-          ${list.length ? `<div class="wz-stories">${list.map((x) => { const i = W.ids.indexOf(x.id); return `
-            <button type="button" class="wz-story ${i >= 0 ? 'sel' : ''}" aria-pressed="${i >= 0}" data-w="story" data-v="${esc(x.id)}">
+          ${list.length ? `<div class="wz-stories">${list.map((x) => { const i = W.ids.indexOf(x.key); return `
+            <button type="button" class="wz-story ${i >= 0 ? 'sel' : ''}" aria-pressed="${i >= 0}" data-w="story" data-v="${esc(x.key)}">
               <span class="thumb sm" style="background:${x.bg}">${animalSVG(x.animal || 'hibou', { size: 64 })}${i >= 0 ? `<span class="order">${i + 1}</span>` : ''}</span>
               <span class="wz-st"><strong>${esc(x.title)}</strong>
                 <span>${x.minutes ? `${icon(ICONS.clock, 14)} ${x.minutes} min · ${storyLength(x.minutes).label.toLowerCase()}` : 'Durée inconnue'}</span>
-                <span class="wz-voice ${x.recorded ? 'fam' : ''}">${icon(x.recorded ? ICONS.mic : ICONS.sound, 14)} ${x.recorded ? esc(vOf(x)) : 'Voix Lunoo'}</span></span>
+                <span class="wz-voice fam">${icon(ICONS.coeur, 14)} ${esc(x.voice)}</span></span>
             </button>`; }).join('')}</div>` : '<p class="muted center">Aucune histoire avec ces filtres.</p>'}`,
         foot: `<div class="wz-total">${W.ids.length ? `<strong>${W.ids.length} histoire${W.ids.length > 1 ? 's' : ''}</strong> · environ <strong>${total} min</strong> au total <button type="button" class="link-btn small" data-w="clear">tout retirer</button>` : '<span class="muted">Aucune histoire choisie</span>'}</div>
           <button type="button" class="btn primary" data-w="pick-ok" ${W.ids.length ? '' : 'disabled'}>Suivant</button>`,
@@ -165,16 +191,17 @@ function body() {
     default: { // recap
       const wake = W.type === 'sieste' ? `Réveil dans ${fmtDur(s.schedule.nap.dur)}` : `Réveil à ${s.schedule.wakeWeek}`;
       const first = !(ctx.s.launch && ctx.s.launch[W.type] && ctx.s.launch[W.type].done);
+      const goLabel = isFree() ? 'Lancer les histoires' : (W.type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit');
       return {
         q: first ? 'C’est prêt !' : 'Comme d’habitude ?',
         sub: 'Touchez une ligne pour la changer.',
         html: `<div class="wz-recap">
           <button type="button" class="wz-line" data-w="edit" data-v="stories">${icon(ICONS.histoire, 26)}<span>${storiesTxt()}</span>${icon(ICONS.next, 20)}</button>
-          <button type="button" class="wz-line" data-w="edit" data-v="sound">${icon(ICONS.sound, 26)}<span>${soundTxt()}</span>${icon(ICONS.next, 20)}</button>
+          ${isFree() ? '' : `<button type="button" class="wz-line" data-w="edit" data-v="sound">${icon(ICONS.sound, 26)}<span>${soundTxt()}</span>${icon(ICONS.next, 20)}</button>
           <button type="button" class="wz-line" data-w="edit" data-v="light">${icon(ICONS.nuit, 26)}<span>${lightTxt()}</span>${icon(ICONS.next, 20)}</button>
-          <div class="wz-line static">${icon(ICONS.sun, 26)}<span>${wake}</span></div>
-        </div>`,
-        foot: `<button type="button" class="btn primary xl wz-go" data-w="go">${icon(ICONS.nuit, 26)}${W.type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</button>`,
+          <div class="wz-line static">${icon(ICONS.sun, 26)}<span>${wake}</span></div>`}
+        </div>${['child', 'random'].includes(W.mode) && playable(s).length ? stockWarning() : ''}`,
+        foot: `<button type="button" class="btn primary xl wz-go" data-w="go" ${isFree() && !playable(s).length ? 'disabled' : ''}>${icon(isFree() ? ICONS.play : ICONS.nuit, 26)}${goLabel}</button>`,
       };
     }
   }
@@ -185,7 +212,7 @@ function draw() {
   if (!el || !W) return;
   const b = body();
   const pos = Math.max(0, FLOW.indexOf({ count: 'stories', pick: 'stories', dur: 'sound' }[W.step] || W.step));
-  const showDots = W.step !== 'recap' && !W.edit;
+  const showDots = W.step !== 'recap' && !W.edit && !isFree();
   el.innerHTML = `<div class="modal wizard" role="dialog" aria-modal="true" aria-labelledby="wz-q">
     <div class="wz-head">
       ${W.hist.length ? `<button type="button" class="link-btn" data-w="back">${icon(ICONS.back)}Retour</button>` : '<span></span>'}
@@ -216,20 +243,22 @@ function onClick(e) {
     case 'mode':
       W.mode = v;
       if (v === 'pick') return to('pick');
+      if (v === 'random' && !W.count) W.count = 2;
+      if (v === 'child' || v === 'random') return to('count');
       persist();
-      return v === 'child' ? to('count') : after('sound');
-    case 'count': s.stories[countKey()] = Number(v); persist(); return after('sound');
+      return after('sound');
+    case 'count': W.count = Number(v); return draw();
+    case 'count-ok': persist(); return after('sound');
     case 'story': {
       const i = W.ids.indexOf(v);
-      if (i >= 0) W.ids.splice(i, 1); else if (W.ids.length < 5) W.ids.push(v);
+      if (i >= 0) W.ids.splice(i, 1); else if (W.ids.length < 10) W.ids.push(v);
       return draw();
     }
-    case 'pl': { const pl = s.playlists.find((x) => x.id === v); if (pl) W.ids = [...pl.storyIds]; return draw(); }
     case 'pick-ok': persist(); return after('sound');
     case 'f-voice': W.voice = v; return draw();
     case 'f-len': W.len = v; return draw();
-    case 'f-sort': W.sort = v; return draw();
     case 'clear': W.ids = []; return draw();
+    case 'ask-proche': close(); return go('p-voix', { invite: 1 });
     case 'listen':
       if (ambiencePlaying() && !ctx.night) { stopAmbience(); W.preview = null; }
       else { W.preview = v; startAmbience({ ...s.sound, type: v, dur: 1 }); }
@@ -250,9 +279,9 @@ function onClick(e) {
     case 'light': s.night.mode = v; save(); W.edit = false; return to('recap');
     case 'go': {
       persist(true);
-      const type = W.type, ids = W.mode === 'pick' ? [...W.ids] : [], child = W.mode === 'child';
+      const type = W.type, plan = { mode: W.mode, ids: [...W.ids], count: W.count };
       close();
-      launchNight(type, ids, child);
+      if (type === 'free') launchStories(plan); else launchNight(type, plan);
     }
   }
 }

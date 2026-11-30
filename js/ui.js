@@ -36,7 +36,7 @@ export function stepper(act, value, label) {
 const GROUPS = [
   { id: 'home', label: 'Accueil', icon: ICONS.home, pages: [['p-home', 'Accueil']] },
   { id: 'day', label: 'La journée', icon: ICONS.clock, pages: [['p-clock', 'La journée']] },
-  { id: 'stories', label: 'Histoires', icon: ICONS.histoire, pages: [['p-stories', 'Histoires'], ['p-voix', 'Voix d’un proche']] },
+  { id: 'stories', label: 'Histoires', icon: ICONS.histoire, pages: [['p-stories', 'Bibliothèque'], ['p-voix', 'Demander à un proche']] },
   { id: 'night', label: 'La nuit', icon: ICONS.nuit, pages: [['p-night', 'Veilleuse'], ['p-sounds', 'Son pour dormir']] },
   { id: 'tablet', label: 'Tablette', icon: ICONS.lock, pages: [['p-child', 'Enfant'], ['p-access', 'Code et sauvegarde'], ['p-anim', 'Animations']] },
 ];
@@ -50,6 +50,7 @@ export function parentLayout(active, title, body) {
       <div class="pnav-brand">${moonSVG(28)}<span>Espace parent</span></div>
       ${GROUPS.map((x) => `<button type="button" class="pnav-item ${x === g ? 'active' : ''}" data-go="${x.pages[0][0]}" ${x === g ? 'aria-current="page"' : ''}>${icon(x.icon, 22)}<span>${x.label}</span></button>`).join('')}
       <span class="grow"></span>
+      <button type="button" class="pnav-item help" data-go="tour" data-p='{"from":"parent"}'>${icon(ICONS.star, 22)}<span>Tutoriel</span></button>
       <button type="button" class="pnav-exit" data-act="exit-parent">${icon(ICONS.back, 20)}<span>Retour à l’écran de ${name}</span></button>
     </nav>
     <main class="pmain">

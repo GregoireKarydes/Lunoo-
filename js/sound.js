@@ -265,7 +265,7 @@ let bed = null;
 let bedMuted = false; // coupée par un parent : reste coupée pour les histoires suivantes de la soirée
 export function setBedMuted(v) { bedMuted = !!v; }
 export function startBed(type, cap = 40) {
-  stopBed(0);
+  stopBed(bed ? 2.5 : 0); // en cours d'histoire : fondu enchaîné vers le nouveau décor
   if (!type || bedMuted) return;
   const ac = audioContext();
   bed = channel(ac, Math.min(cap, 40) / 100 * 0.35);
@@ -297,4 +297,174 @@ export function pop() {
 export function fanfare() {
   const ac = audioContext(), t = ac.currentTime;
   [[523.25, 0], [659.25, 0.12], [783.99, 0.24], [1046.5, 0.4]].forEach(([f, dt]) => blip(ac, ac.destination, f, t + dt, dt === 0.4 ? 1.2 : 0.35, 0.09, 'triangle'));
+}
+
+// ---------- Habillage des histoires : générique, bruitages, fin musicale ----------
+// Tout est généré ici (aucun fichier), très doux, et passe par un gain plafonné par le réglage du parent.
+const FX_LEVEL = 0.55;
+function fxOut(ac, cap) {
+  const g = ac.createGain();
+  g.gain.value = FX_LEVEL * Math.min(cap || 40, 60) / 60;
+  g.connect(ac.destination);
+  return g;
+}
+const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66, E6: 1318.51 };
+// Une note « célesta » : triangle + harmonique douce, filtrée.
+function celesta(ac, out, f, t, len, vol = 0.12) {
+  blip(ac, out, f, t, len, vol, 'triangle');
+  blip(ac, out, f * 2, t, len * 0.5, vol * 0.22);
+}
+// Nappe très douce (deux sinus, attaque lente).
+function pad(ac, out, freqs, t, len, vol = 0.04) {
+  freqs.forEach((f) => {
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.35);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.1);
+  });
+}
+function noiseBurst(ac, out, t, dur, vol, ftype, freq, q, kind = 'white') {
+  const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, kind);
+  const f = filter(ac, ftype, freq, q); const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.02, dur / 3));
+  g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 3); s.stop(t + dur + 0.05);
+  return f;
+}
+
+/** Générique Lunoo : toujours le même petit motif, que l'enfant apprend à reconnaître. Renvoie sa durée (s). */
+export function jingle(cap) {
+  const ac = audioContext(), out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 3200);
+  lp.connect(out);
+  const t = ac.currentTime + 0.05;
+  pad(ac, lp, [N.C4, N.G4], t, 4.2, 0.035);
+  [['E5', 0], ['G5', 0.32], ['C6', 0.64], ['B5', 1.1], ['G5', 1.42], ['A5', 1.74], ['G5', 2.3]].forEach(([n, dt], i, a) => celesta(ac, lp, N[n], t + dt, i === a.length - 1 ? 2.4 : 1.4));
+  return 4.2;
+}
+
+/** Fin musicale : une petite descente qui s'efface, pour dire « l'histoire est finie, on dort ». Renvoie sa durée (s). */
+export function outro(cap) {
+  const ac = audioContext(), out = fxOut(ac, cap), lp = filter(ac, 'lowpass', 2600);
+  lp.connect(out);
+  const t = ac.currentTime + 0.05;
+  pad(ac, lp, [N.C4, N.E4], t, 6.5, 0.03);
+  [['G5', 0], ['E5', 0.6], ['D5', 1.2], ['C5', 1.8], ['E5', 2.8], ['C5', 3.6]].forEach(([n, dt], i) => celesta(ac, lp, N[n], t + dt, 2.2, 0.1 - i * 0.008));
+  return 6.5;
+}
+
+/** Bruitage ponctuel au début d'une page. Renvoie sa durée (s), 0 si inconnu. */
+export function storyFx(name, cap) {
+  const ac = audioContext(), out = fxOut(ac, cap), t = ac.currentTime + 0.05;
+  switch (name) {
+    case 'hibou': // hou… hou-ou
+      [[0, 0.45], [0.7, 0.25], [1.0, 0.6]].forEach(([dt, len]) => {
+        const o = ac.createOscillator(); const g = ac.createGain(); const lp = filter(ac, 'lowpass', 900);
+        o.frequency.setValueAtTime(440, t + dt); o.frequency.linearRampToValueAtTime(370, t + dt + len);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.16, t + dt + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + dt + len + 0.1);
+        o.connect(lp).connect(g).connect(out); o.start(t + dt); o.stop(t + dt + len + 0.2);
+      });
+      return 1.8;
+    case 'cloche': // clochette magique
+      [0, 0.45].forEach((dt) => { blip(ac, out, 1568, t + dt, 1.6, 0.07); blip(ac, out, 2349, t + dt, 1.1, 0.03); blip(ac, out, 3136, t + dt, 0.6, 0.015); });
+      return 1.8;
+    case 'harpe': { // glissando qui monte
+      const sc = [N.C5, N.D5, N.E5, N.G5, N.A5, N.C6, N.D6, N.E6];
+      sc.forEach((f, i) => celesta(ac, out, f, t + i * 0.09, 1.4, 0.07));
+      return 1.6;
+    }
+    case 'etoile': // scintillement qui descend
+      for (let i = 0; i < 9; i++) blip(ac, out, 3200 - i * 170 + Math.random() * 120, t + i * 0.07, 0.5, 0.035);
+      return 1.1;
+    case 'vent': { // une rafale douce
+      const f = noiseBurst(ac, out, t, 2.6, 0.5, 'bandpass', 350, 1.2, 'pink');
+      f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900, t + 1.2); f.frequency.linearRampToValueAtTime(320, t + 2.6);
+      return 2.2;
+    }
+    case 'vague': { // une vague qui monte et se retire
+      const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, 'pink');
+      const f = filter(ac, 'lowpass', 400); const g = ac.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.45, t + 1.1); g.gain.linearRampToValueAtTime(0, t + 2.8);
+      f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(1400, t + 1.1); f.frequency.linearRampToValueAtTime(350, t + 2.8);
+      s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 2.9);
+      return 2.4;
+    }
+    case 'plouf': { // bloup + éclaboussure
+      const o = ac.createOscillator(); const g = ac.createGain();
+      o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.22);
+      g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.3);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.35);
+      noiseBurst(ac, out, t + 0.02, 0.45, 0.12, 'highpass', 2500);
+      return 0.9;
+    }
+    case 'goutte': // plic… ploc
+      [[0, 1400], [0.35, 1100], [0.9, 1500]].forEach(([dt, f]) => {
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.frequency.setValueAtTime(f * 0.6, t + dt); o.frequency.exponentialRampToValueAtTime(f, t + dt + 0.05);
+        g.gain.setValueAtTime(0.1, t + dt); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.12);
+        o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.15);
+      });
+      return 1.2;
+    case 'bulles':
+      for (let i = 0; i < 7; i++) {
+        const dt = i * 0.13 + Math.random() * 0.06, f0 = 280 + Math.random() * 300;
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.frequency.setValueAtTime(f0, t + dt); o.frequency.exponentialRampToValueAtTime(f0 * 2.6, t + dt + 0.07);
+        g.gain.setValueAtTime(0.08, t + dt); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.09);
+        o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.1);
+      }
+      return 1.2;
+    case 'pas': // pas feutrés dans la mousse
+      for (let i = 0; i < 4; i++) noiseBurst(ac, out, t + i * 0.42, 0.12, 0.35, 'lowpass', 380, 0, 'brown');
+      return 1.8;
+    case 'toc': // toc, toc, toc
+      for (let i = 0; i < 3; i++) {
+        const tt = t + i * 0.28;
+        blip(ac, out, 190, tt, 0.12, 0.22);
+        noiseBurst(ac, out, tt, 0.05, 0.15, 'bandpass', 1200, 2);
+      }
+      return 1.1;
+    case 'oiseau': // trois petits cuicui
+      [0, 0.22, 0.6].forEach((dt) => {
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.frequency.setValueAtTime(2600, t + dt); o.frequency.exponentialRampToValueAtTime(4100, t + dt + 0.09);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.05, t + dt + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.12);
+        o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.15);
+      });
+      return 1.0;
+    case 'grenouille': // coâ… coâ
+      [0, 0.55].forEach((dt) => {
+        const o = ac.createOscillator(); const am = ac.createOscillator(); const amg = ac.createGain(); const g = ac.createGain();
+        const bp = filter(ac, 'bandpass', 650, 3);
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t + dt); o.frequency.linearRampToValueAtTime(95, t + dt + 0.3);
+        am.frequency.value = 28; amg.gain.value = 0.5; am.connect(amg); amg.connect(g.gain);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.25, t + dt + 0.04); g.gain.linearRampToValueAtTime(0, t + dt + 0.32);
+        o.connect(bp).connect(g).connect(out); o.start(t + dt); am.start(t + dt); o.stop(t + dt + 0.35); am.stop(t + dt + 0.35);
+      });
+      return 1.1;
+    case 'train': // tuuut… tuuut
+      [[0, 0.5], [0.75, 0.9]].forEach(([dt, len]) => {
+        [587.33, 739.99].forEach((f) => {
+          const o = ac.createOscillator(); const g = ac.createGain(); const v = ac.createOscillator(); const vg = ac.createGain();
+          o.frequency.value = f; v.frequency.value = 5; vg.gain.value = 4; v.connect(vg); vg.connect(o.frequency);
+          g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.05, t + dt + 0.08); g.gain.linearRampToValueAtTime(0, t + dt + len);
+          o.connect(g); g.connect(out); o.start(t + dt); v.start(t + dt); o.stop(t + dt + len + 0.05); v.stop(t + dt + len + 0.05);
+        });
+        noiseBurst(ac, out, t + dt, len, 0.05, 'bandpass', 1800, 1);
+      });
+      return 1.9;
+    case 'grillons':
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) blip(ac, out, 4300, t + k * 0.5 + i * 0.06, 0.04, 0.04);
+      return 1.6;
+    case 'crac': // crépitements de feu
+      for (let i = 0; i < 9; i++) noiseBurst(ac, out, t + Math.random() * 1.1, 0.03 + Math.random() * 0.04, 0.3 + Math.random() * 0.3, 'highpass', 1500 + Math.random() * 2500);
+      return 1.3;
+    case 'tictac':
+      for (let i = 0; i < 4; i++) blip(ac, out, i % 2 ? 1500 : 1900, t + i * 0.5, 0.05, 0.06, 'square');
+      return 2.0;
+    default:
+      try { out.disconnect(); } catch (e) { /* rien */ }
+      return 0;
+  }
 }

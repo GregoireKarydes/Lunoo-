@@ -81,12 +81,14 @@ export function defaultSettings() {
         { id: 'nuit', on: true, dur: 0 },
       ],
     },
-    stories: { choose: 2, napChoose: 1, mode: 'choice', playlistId: null, ambience: true },
+    stories: { ambience: true, fx: true }, // fx : générique et bruitages
     rewards: { on: true, adult: false, done: {} }, // done : { 'AAAA-MM-JJ': { slotId: heure } }
-    launch: { soir: { mode: 'pick', ids: [] }, sieste: { mode: 'pick', ids: [] } }, // derniers choix au lancement de la nuit
+    // Derniers choix au lancement (soir, sieste, histoires seules). mode : child | pick | random | none.
+    // count : nombre d'histoires (0 = sans limite, quand l'enfant choisit). ids : histoires choisies (clés histoire~voix).
+    launch: { soir: { mode: 'child', ids: [], count: 2 }, sieste: { mode: 'child', ids: [], count: 1 }, free: { mode: 'child', ids: [], count: 2 } },
     customStories: [], // { id, title, animal, voice, kind: 'import' }
-    recordings: {},    // storyId -> { voice, pages: n, date }
-    playlists: [],     // { id, name, storyIds: [] }
+    voices: {},        // storyId -> [ { id, voice, pages, date, from } ] : une entrée par voix de proche
+    recordings: {},    // ancien format, migré vers voices au démarrage
     night: { mode: 'off', level: 5, tint: 'ambre', touchShow: true, fade: true },
     sound: { type: 'pluie', vol: 30, cap: 40, dur: 20, fade: true },
     wake: { anim: 'soleil', soon: true, offAfter: 15 },

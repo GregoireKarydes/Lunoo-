@@ -3,7 +3,7 @@ import { ctx, esc, go, render, startRitual, nextStep, momentInfo, nightPhase, en
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, storyLength, DONE_SAY, momentTalk } from './data.js';
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
-import { allStories, playStory } from './narrator.js';
+import { playable, findItem, playStory } from './narrator.js';
 import { stopAmbience, startBed, stopBed, bedPlaying, setBedMuted } from './sound.js';
 import { currentSlot } from './clock.js';
 import { canDo, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
@@ -53,11 +53,16 @@ export function clockFace(next, size = 150, dark = false) {
 
 const doneTodayFor = (sl) => { const r = ctx.s.rewards; return !!(r && r.done[dayKey()] && r.done[dayKey()][sl.id]); };
 // À l'heure du dodo (ou de la sieste) : un bouton à maintenir lance la nuit. Rien n'est automatique.
+function holdBtn(type, label, ico) {
+  return `<button type="button" class="night-hold" data-nighthold="${type}" aria-label="Gardez le doigt appuyé : ${label}">
+    <i class="nh-bar"></i>${icon(ico, 30)}<span><strong>${label}</strong><small>Pour les grands : gardez le doigt appuyé</small></span></button>`;
+}
 function nightHoldBtn(cur) {
   const type = cur.type === 'sieste' ? 'sieste' : 'soir';
-  return `<button type="button" class="night-hold" data-nighthold="${type}" aria-label="Gardez le doigt appuyé pour lancer ${type === 'sieste' ? 'la sieste' : 'la nuit'}">
-    <i class="nh-bar"></i>${icon(ICONS.nuit, 30)}<span><strong>${type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</strong><small>Pour les grands : gardez le doigt appuyé</small></span></button>`;
+  return holdBtn(type, type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit', ICONS.nuit);
 }
+// Pendant le moment « Histoire » de la journée : les histoires seules, sans lancer la nuit.
+const storiesHoldBtn = () => holdBtn('free', 'Lancer les histoires', ICONS.histoire);
 let nhT = null, nhB = null;
 function nhStop() { clearTimeout(nhT); nhT = null; if (nhB) nhB.classList.remove('holding'); nhB = null; }
 document.addEventListener('pointerdown', (e) => {
@@ -106,6 +111,7 @@ function clockHome() {
         <div class="ch-sayrow"><div class="ch-clock"><span class="ch-digital" id="ch-digital">${hhmm()}</span></div><span class="ch-say">${esc(info.say)}${waiting ? '<small>En attendant : temps libre</small>' : ''}</span></div>
         ${waiting ? '' : rewardBtn(cur)}
         ${!waiting && info.asleep ? nightHoldBtn(cur) : ''}
+        ${!waiting && cur.type === 'histoire' ? storiesHoldBtn() : ''}
         <div class="ch-next">
           <span class="ch-next-ico" style="background:${next.info.bg}">${animalSVG(next.info.animal, { size: 56, asleep: !!next.info.asleep })}</span>
           <div class="grow"><span class="ch-next-label">Ensuite : ${esc(next.info.label)}</span>
@@ -153,7 +159,7 @@ ctx.screens.home = {
   },
 };
 ctx.actions.say = (b) => { const { cur, next } = currentSlot(ctx.s); speak(momentTalk(cur, ctx.s.child.name, next, !!b.dataset.wait)); };
-ctx.actions['free-stories'] = () => { setBedMuted(false); ctx.ritual = null; ctx.free = { chosen: [] }; go('pick', { max: 3, free: true }); };
+ctx.actions['free-stories'] = () => ctx.actions['open-launch']({ dataset: { v: 'free' } });
 
 // ---------- Choix des histoires ----------
 // La longueur se lit sans savoir lire : 1, 2 ou 3 petites lunes.
@@ -162,44 +168,42 @@ const moons = (n) => `<span class="moons" aria-hidden="true">${'<i></i>'.repeat(
 let pickState = { sel: [], tab: 'toutes' };
 ctx.screens.pick = {
   render(p) {
-    const max = p.max || 2;
-    const stories = allStories(ctx.s);
-    const family = stories.filter((s) => s.recorded);
+    const max = p.max || 0; // 0 = sans limite
+    // Une carte par voix : la même histoire racontée par Mamie et par Papa apparaît deux fois.
+    const stories = playable(ctx.s);
+    const voices = Array.from(new Set(stories.map((x) => x.voice)));
     const tab = pickState.tab;
-    let items;
-    if (tab === 'playlists') {
-      items = ctx.s.playlists.filter((pl) => pl.storyIds.length).map((pl) => {
-        const first = stories.find((s) => s.id === pl.storyIds[0]) || stories[0];
-        return { id: 'pl:' + pl.id, title: pl.name, animal: first.animal, bg: '#2E3270', voice: `${pl.storyIds.length} histoires`, pl };
-      });
-    } else if (['courte', 'moyenne', 'longue'].includes(tab)) items = stories.filter((x) => x.minutes && storyLength(x.minutes).id === tab);
-    else items = tab === 'famille' ? family : stories;
+    let items = stories;
+    if (['courte', 'moyenne', 'longue'].includes(tab)) items = stories.filter((x) => x.minutes && storyLength(x.minutes).id === tab);
+    else if (tab.indexOf('v:') === 0) items = stories.filter((x) => x.voice === tab.slice(2));
     const sel = pickState.sel;
-    const isPl = sel.length === 1 && sel[0].startsWith('pl:');
-    const count = isPl ? max : sel.length;
-    const c = ctx.s.child;
+    const count = sel.length;
+    const full = max && count >= max;
+    const tabs = [['toutes', 'Toutes']]
+      .concat(voices.length > 1 ? voices.map((v) => ['v:' + v, `${icon(ICONS.coeur, 16)} ${esc(v)}`]) : [])
+      .concat([['courte', moons(1) + ' Petites'], ['moyenne', moons(2) + ' Moyennes'], ['longue', moons(3) + ' Longues']]);
     return `<div class="screen child pick" style="background:${pal().bg}">
       ${parentCorner(pal().bg)}
       <div class="pick-head">
         <button type="button" class="round-btn" data-act="pick-back" aria-label="Retour">${icon(ICONS.back, 34)}</button>
         <h1>Quelle histoire ${ctx.ritual ? 'ce soir' : ''} ?</h1>
-        <div class="slots" aria-label="${count} sur ${max}">${Array.from({ length: max }, (_, i) => `<span class="${i < count ? 'on' : ''}" style="${i < count ? `background:${pal().body}` : ''}"></span>`).join('')}<strong>${count} sur ${max}</strong></div>
+        ${max ? `<div class="slots" aria-label="${count} sur ${max}">${Array.from({ length: max }, (_, i) => `<span class="${i < count ? 'on' : ''}" style="${i < count ? `background:${pal().body}` : ''}"></span>`).join('')}<strong>${count} sur ${max}</strong></div>`
+          : `<div class="slots" aria-label="${count} choisies"><strong>${count ? `${count} choisie${count > 1 ? 's' : ''}` : 'Autant que tu veux'}</strong></div>`}
       </div>
-      <div class="tabs">
-        ${[['toutes', 'Toutes'], ['courte', moons(1) + ' Petites'], ['moyenne', moons(2) + ' Moyennes'], ['longue', moons(3) + ' Longues'], ...(family.length ? [['famille', 'Voix de la famille']] : [])].map(([id, l]) => `<button type="button" class="tab ${tab === id ? 'sel' : ''}" aria-pressed="${tab === id}" data-act="pick-tab" data-v="${id}">${l}</button>`).join('')}
-      </div>
+      ${stories.length ? `<div class="tabs">
+        ${tabs.map(([id, l]) => `<button type="button" class="tab ${tab === id ? 'sel' : ''}" aria-pressed="${tab === id}" data-act="pick-tab" data-v="${esc(id)}">${l}</button>`).join('')}
+      </div>` : ''}
       <div class="story-grid">
         ${items.length ? items.map((s) => {
-          const idx = sel.indexOf(s.id);
-          const a = s.animal || 'hibou';
-          return `<button type="button" class="story-card ${idx >= 0 ? 'sel' : ''}" style="${idx >= 0 ? `border-color:${pal().body}` : ''}" aria-pressed="${idx >= 0}" data-act="pick-story" data-v="${esc(s.id)}" data-max="${max}">
-            <span class="thumb" style="background:${s.bg}">${animalSVG(a, { size: 116 })}
-              ${idx >= 0 ? `<span class="order" style="background:${pal().body}">${isPl ? icon(ICONS.check, 22) : idx + 1}</span>` : ''}
-              ${s.recorded ? `<span class="voice-tag">${icon(ICONS.mic, 14)}${esc(s.voice)}</span>` : ''}
+          const idx = sel.indexOf(s.key);
+          return `<button type="button" class="story-card fam ${idx >= 0 ? 'sel' : ''} ${full && idx < 0 ? 'dim' : ''}" style="${idx >= 0 ? `border-color:${pal().body}` : ''}" aria-pressed="${idx >= 0}" data-act="pick-story" data-v="${esc(s.key)}" data-max="${max}">
+            <span class="thumb" style="background:${s.bg}">${animalSVG(s.animal || 'hibou', { size: 116 })}
+              ${idx >= 0 ? `<span class="order" style="background:${pal().body}">${idx + 1}</span>` : ''}
+              <span class="voice-tag fam">${icon(ICONS.coeur, 16)}${esc(s.voice)}</span>
               ${s.minutes ? `<span class="len-tag len-${storyLength(s.minutes).id}" aria-label="Environ ${s.minutes} minutes">${moons(lenLevel(s.minutes))}<b>${s.minutes} min</b></span>` : ''}</span>
             <span class="story-title">${esc(s.title)}</span>
           </button>`;
-        }).join('') : `<p class="empty">${tab === 'famille' ? 'Pas encore d’histoire enregistrée par la famille.' : 'Aucune playlist pour l’instant.'}</p>`}
+        }).join('') : `<div class="empty pick-empty">${animalSVG('hibou', { size: 120, asleep: true })}<p>Pas encore d’histoire ici.<br>Demande à un grand !</p></div>`}
       </div>
       <div class="pick-foot"><button type="button" class="btn primary xl go-btn" data-act="pick-go" ${sel.length ? '' : 'disabled'}>C'est parti ! ${icon(ICONS.play, 26, 'fill="#F5C451" stroke="none"')}</button></div>
     </div>`;
@@ -209,14 +213,10 @@ ctx.screens.pick = {
 ctx.actions['pick-tab'] = (b) => { pickState.tab = b.dataset.v; render(); };
 ctx.actions['pick-story'] = (b) => {
   const id = b.dataset.v, max = Number(b.dataset.max);
-  let sel = pickState.sel;
-  if (id.startsWith('pl:')) sel = sel[0] === id ? [] : [id];
-  else {
-    sel = sel.filter((x) => !x.startsWith('pl:'));
-    const i = sel.indexOf(id);
-    if (i >= 0) sel.splice(i, 1); else if (sel.length < max) sel.push(id);
-  }
-  pickState.sel = sel; render();
+  const sel = pickState.sel;
+  const i = sel.indexOf(id);
+  if (i >= 0) sel.splice(i, 1); else if (!max || sel.length < max) sel.push(id);
+  render();
 };
 ctx.actions['pick-back'] = () => {
   pickState = { sel: [], tab: 'toutes' };
@@ -224,11 +224,7 @@ ctx.actions['pick-back'] = () => {
   go('home');
 };
 ctx.actions['pick-go'] = () => {
-  let ids = pickState.sel;
-  if (ids.length === 1 && ids[0].startsWith('pl:')) {
-    const pl = ctx.s.playlists.find((p) => 'pl:' + p.id === ids[0]);
-    ids = pl ? [...pl.storyIds] : [];
-  }
+  const ids = pickState.sel.slice();
   pickState = { sel: [], tab: 'toutes' };
   if (ctx.ritual) ctx.ritual.chosen = ids; else ctx.free = { chosen: ids };
   go('player', { i: 0 });
@@ -239,10 +235,9 @@ let player = null;
 ctx.screens.player = {
   render(p) {
     const chosen = (ctx.ritual ? ctx.ritual.chosen : (ctx.free && ctx.free.chosen)) || [];
-    const stories = allStories(ctx.s);
-    const story = stories.find((s) => s.id === chosen[p.i]);
+    const story = findItem(ctx.s, chosen[p.i]);
     if (!story) return '<div class="screen night-black"></div>';
-    const next = stories.find((s) => s.id === chosen[p.i + 1]);
+    const next = findItem(ctx.s, chosen[p.i + 1]);
     const c = ctx.s.child;
     return `<div class="screen child player">
       ${parentCorner('#221A30', '#D9A93F', 0.35)}
@@ -250,12 +245,11 @@ ctx.screens.player = {
       <div class="player-info">
         <span class="muted-warm">Histoire ${p.i + 1} sur ${chosen.length}</span>
         <h1>${esc(story.title)}</h1>
-        <span class="voice-line">${icon(ICONS.mic, 22)}Racontée par ${esc(story.voice)}${story.minutes ? ` · environ ${story.minutes} min` : ''}</span>
+        <span class="voice-line fam">${icon(ICONS.coeur, 24)}Racontée par <strong>${esc(story.voice)}</strong>${story.minutes ? ` · environ ${story.minutes} min` : ''}</span>
         <div class="bar"><div class="bar-fill" id="prog"></div></div>
         <div class="player-ctl">
           <button type="button" class="play-btn" data-act="player-toggle" aria-label="Pause" id="play-btn">${icon(ICONS.pause, 46, 'fill="#221A30" stroke="none"')}</button>
-          ${next ? `<div class="next-up"><span class="muted-warm">Ensuite</span><strong>${esc(next.title)}</strong></div>` : ''}
-          ${story.amb && story.kind !== 'import' && ctx.s.stories.ambience !== false ? `<button type="button" class="amb-btn ${bedPlaying() || !player ? 'on' : ''}" data-act="player-amb" aria-pressed="true">${icon(ICONS.sound, 24)}<span>Ambiance ${esc((SOUNDS[story.amb] || { label: 'forêt' }).label.toLowerCase())}</span></button>` : ''}
+          ${next ? `<div class="next-up"><span class="muted-warm">Ensuite</span><strong>${esc(next.title)}</strong><span class="muted-warm small">par ${esc(next.voice)}</span></div>` : ''}
         </div>
         <div class="player-skip">
           <button type="button" class="hold-btn" data-holdact="skip">${icon(ICONS.next, 24)}<span>${next ? 'Histoire suivante' : 'Finir l’histoire'}</span><i class="hold-bar"></i></button>
@@ -267,16 +261,12 @@ ctx.screens.player = {
   },
   mount(el, p) {
     const chosen = (ctx.ritual ? ctx.ritual.chosen : (ctx.free && ctx.free.chosen)) || [];
-    const story = allStories(ctx.s).find((s) => s.id === chosen[p.i]);
+    const story = findItem(ctx.s, chosen[p.i]);
     curPlay = { story, i: p.i, chosen };
     if (!story) { if (ctx.ritual) nextStep(); else go('home'); return; }
     const prog = el.querySelector('#prog');
     let base = 0, span = 1;
-    const intro = p.i === 0
-      ? `C'est l'histoire de : ${story.title}.`
-      : `Une nouvelle histoire commence ! C'est l'histoire de : ${story.title}.`;
     playStory(story, ctx.s, {
-      intro,
       onProgress: (f, page, total) => { base = f; span = total ? 1 / total : 0; prog.style.width = (f * 100) + '%'; },
       onTime: (t) => { prog.style.width = ((base + t * span) * 100) + '%'; },
       onEnd: () => afterStory(p.i, chosen),

@@ -9,7 +9,8 @@ import { canDo, dayKey } from './rewards.js';
 import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox } from './ui.js';
 import { skipStory, toggleStoryAmbience, sleepNow } from './child.js';
 import { bedPlaying } from './sound.js';
-import { allStories, impKey, recKey } from './narrator.js';
+import { library, impKey, versionsOf, removeVersion, versionBlobs, playable } from './narrator.js';
+import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
 import { audio, exportBackup, importBackup } from './store.js';
 import { openLaunch } from './launch.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
@@ -66,7 +67,6 @@ export function openParent() {
   if (ctx.route === 'player') {
     acts.push(['qs-skip', ICONS.next, 'Histoire suivante']);
     if (!ctx.ritual) acts.push(['qs-sleep', ICONS.nuit, 'Dormir maintenant']);
-    acts.push(['qs-amb', ICONS.sound, bedPlaying() ? 'Couper l’ambiance (pluie, vagues…)' : 'Remettre l’ambiance']);
   }
   if (ctx.ritual) acts.push(['qs-ritual', ctx.route === 'player' ? ICONS.nuit : ICONS.next, ctx.route === 'player' ? 'Arrêter les histoires, passer à la nuit' : 'Passer à la nuit']);
   else if (!ctx.night && ctx.s.clock.on) {
@@ -93,7 +93,6 @@ export function openParent() {
     else if (a === 'qs-ritual') { if (ctx.route === 'player') sleepNow(); else nextStep(); }
     else if (a === 'qs-sleep') sleepNow();
     else if (a === 'qs-skip') skipStory();
-    else if (a === 'qs-amb') { const on = toggleStoryAmbience(); const ab = document.querySelector('.amb-btn'); if (ab) { ab.classList.toggle('on', on); ab.setAttribute('aria-pressed', String(on)); } }
     else if (a === 'qs-night') askLaunch(sleepTypeNow(ctx.s));
     else if (a === 'qs-parent') enterParentSpace();
   });
@@ -107,10 +106,10 @@ ctx.actions['exit-parent'] = () => {
 // ---------- Premiers pas : un guide en 3 étapes, jusqu'à ce que tout soit fait ----------
 function guideCard(s) {
   const g = s.guide || {};
-  const story = g.story || Object.keys(s.recordings || {}).length > 0 || (s.customStories || []).length > 0;
+  const story = g.story || playable(s).length > 0;
   const items = [
     ['clock', g.clock, 'Réglez sa journée', 'Heure du réveil, des repas, du dodo…', 'p-clock', ''],
-    ['story', story, 'Enregistrez une histoire avec votre voix', 'Facultatif : des histoires sont déjà prêtes', 'p-stories', ''],
+    ['story', story, 'Demandez une première histoire à un proche', 'Dans Lunoo, c’est la famille qui raconte', 'p-voix', `data-p='{"invite":1}'`],
     ['night', g.night, 'Lancez la première nuit', 'Ce soir, au moment du coucher', '', 'data-act="open-launch" data-v="soir"'],
   ];
   if (g.hidden || items.every((x) => x[1])) return '';
@@ -210,52 +209,105 @@ ctx.changes['child-name'] = (el) => { const v = el.value.trim(); if (v) { ctx.s.
 ctx.changes['child-age'] = (el) => { ctx.s.child.age = el.value ? Number(el.value) : null; save(); render(); };
 
 // ---------- Histoires ----------
-let storyTab = 'toutes', openPl = null;
+// Une histoire n'existe pour l'enfant que si un proche l'a enregistrée (plusieurs voix possibles).
+// Deux vues : par histoire (avec ou sans voix) et par voix (ce que chaque proche a raconté).
+// Celles sans voix sont grisées ici, et invisibles au moment de lancer.
+let libView = 'stories';
+const fmtDate = (d) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
+const countChips = (act, cur) => chips(act, [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [0, 'Sans limite']], cur);
+const libKey = (sid, vid) => 'lib:' + sid + '~' + vid;
+// Une ligne « voix » : écouter (lecteur complet), supprimer.
+function verRow(st, v, label) {
+  const key = libKey(st.id, v.id), on = trackOn(key);
+  return `<div class="ver-row ${on ? 'on' : ''}">
+    <span class="ver-name">${label}</span>
+    <button type="button" class="mini-btn ${on ? 'on' : ''}" data-act="st-listen" data-v="${esc(st.id)}" data-ver="${esc(v.id)}">${icon(on ? ICONS.close : ICONS.play, 16)}${on ? 'Fermer' : 'Écouter'}</button>
+    <button type="button" class="icon-btn" data-act="st-del-ver" data-v="${esc(st.id)}" data-ver="${esc(v.id)}" aria-label="Supprimer cet enregistrement">${icon(ICONS.trash, 18)}</button>
+    ${trackBar(key)}
+  </div>`;
+}
 ctx.screens['p-stories'] = {
   render() {
-    const s = ctx.s, c = s.child;
-    const stories = allStories(s);
-    const items = storyTab === 'famille' ? stories.filter((x) => x.recorded) : (storyTab === 'todo' ? stories.filter((x) => !x.recorded) : stories);
-    const pl = s.playlists.find((p) => p.id === openPl) || s.playlists[0] || null;
-    if (pl) openPl = pl.id;
+    const s = ctx.s, name = childName();
+    const lib = library(s);
+    const withVoice = lib.filter((x) => x.versions.length);
+    const todo = lib.filter((x) => !x.versions.length && x.kind === 'builtin');
+    const nBuiltin = lib.filter((x) => x.kind === 'builtin').length;
+    const nDone = withVoice.filter((x) => x.kind === 'builtin').length;
+    const mail = inboxCount();
+    const canRec = !!window.MediaRecorder;
+    // Les voix de la famille : qui a raconté quoi.
+    const byVoice = {};
+    withVoice.forEach((st) => st.versions.forEach((v) => { (byVoice[v.voice] = byVoice[v.voice] || []).push({ st, v }); }));
+    const voiceNames = Object.keys(byVoice).sort((x, y) => byVoice[y].length - byVoice[x].length);
+    const head = (st) => `<div class="thumb sm" style="background:${st.bg}">${animalSVG(st.animal || 'hibou', { size: 72 })}</div>
+      <div class="pstory-head"><span class="story-title sm">${esc(st.title)}</span>
+      ${st.minutes ? `<span class="muted small">${storyLength(st.minutes).label} · ${st.minutes} min</span>` : '<span class="muted small">Ancienne version du texte</span>'}</div>`;
+
+    const storiesView = `
+      ${withVoice.length ? `<h2 class="sec-title">${icon(ICONS.coeur, 20)} Sur l’écran de ${name} <span class="muted">(${withVoice.length})</span></h2>
+      <div class="pstory-grid">${withVoice.map((st) => `
+        <div class="pstory fam">
+          <div class="pstory-top">${head(st)}</div>
+          <div class="ver-list">${st.versions.map((v) => verRow(st, v, `${icon(ICONS.coeur, 15)}<strong>${esc(v.voice)}</strong>`)).join('')}</div>
+          ${st.kind === 'builtin' ? `<button type="button" class="link-btn small" data-go="p-voix" data-p='{"invite":1,"story":"${st.id}"}'>${icon(ICONS.plus, 16)}Demander une autre voix</button>` : ''}
+        </div>`).join('')}</div>` : ''}
+      ${todo.length ? `<h2 class="sec-title">À faire enregistrer <span class="muted">(${todo.length})</span></h2>
+      <p class="muted small sec-sub">Invisibles pour ${name} tant que personne ne les a lues. Touchez « Demander » : vous choisirez à qui envoyer le lien.</p>
+      <div class="pstory-grid">${todo.map((st) => `
+        <div class="pstory todo">
+          <div class="pstory-top">${head(st)}</div>
+          <div class="pstory-actions">
+            <button type="button" class="mini-btn rec" data-go="p-voix" data-p='{"invite":1,"story":"${st.id}"}'>${icon(ICONS.famille, 16)}Demander</button>
+            ${canRec ? `<button type="button" class="mini-btn" data-go="p-studio" data-p='{"id":"${st.id}"}'>${icon(ICONS.mic, 16)}L’enregistrer moi-même</button>` : ''}
+          </div>
+        </div>`).join('')}</div>` : ''}
+      ${(s.customStories || []).length ? `<h2 class="sec-title">Sons importés</h2>
+      <div class="pstory-grid">${s.customStories.map((st) => `
+        <div class="pstory fam"><div class="pstory-top"><div class="thumb sm" style="background:${st.bg || '#FFE0CC'}">${animalSVG(st.animal || 'hibou', { size: 72 })}</div>
+          <div class="pstory-head"><span class="story-title sm">${esc(st.title)}</span><span class="muted small">${icon(ICONS.coeur, 14)} ${esc(st.voice || 'Famille')}</span></div></div>
+          <div class="pstory-actions"><button type="button" class="mini-btn" data-act="st-del-imp" data-v="${esc(st.id)}">${icon(ICONS.trash, 16)}Supprimer</button></div></div>`).join('')}</div>` : ''}`;
+
+    const voicesView = voiceNames.length ? `<div class="voice-grid">${voiceNames.map((vn) => `
+        <div class="voice-card">
+          <div class="voice-top">
+            <span class="voice-avatar">${esc(vn.charAt(0).toUpperCase())}</span>
+            <div class="grow"><strong>${esc(vn)}</strong><span class="muted small">${byVoice[vn].length} histoire${byVoice[vn].length > 1 ? 's' : ''} racontée${byVoice[vn].length > 1 ? 's' : ''}</span></div>
+            <button type="button" class="link-btn small" data-act="st-rename" data-v="${esc(vn)}">Renommer</button>
+          </div>
+          <div class="ver-list">${byVoice[vn].map(({ st, v }) => verRow(st, v, `<span class="ver-thumb" style="background:${st.bg}">${animalSVG(st.animal || 'hibou', { size: 30 })}</span><strong>${esc(st.title)}</strong>`)).join('')}</div>
+          <button type="button" class="btn ghost sm" data-go="p-voix" data-p='${JSON.stringify({ invite: 1, name: vn }).replace(/'/g, '&#39;')}'>${icon(ICONS.plus, 18)}Demander une autre histoire à ${esc(vn)}</button>
+        </div>`).join('')}</div>`
+      : `<div class="card center"><span class="muted">Aucune voix pour l’instant. Les proches apparaîtront ici dès leur première histoire.</span></div>`;
+
     const body = `<div class="split">
       <div class="col grow">
-        <div class="toolbar">
-          ${chips('st-tab', [['toutes', `Toutes (${stories.length})`], ['famille', `Voix de la famille (${stories.filter((x) => x.recorded).length})`], ['todo', `À enregistrer (${stories.filter((x) => !x.recorded).length})`]], storyTab)}
-          <span class="grow"></span>
-          <button type="button" class="btn ghost" data-act="st-import">${icon(ICONS.upload, 20)}Importer un son</button>
-          <input type="file" id="import-audio" accept="audio/*" hidden>
+        ${mail ? `<button type="button" class="home-mail" data-go="p-voix">${icon(ICONS.coeur, 28)}<span><strong>${mail > 1 ? mail + ' histoires reçues' : 'Une histoire reçue'} à écouter</strong><span>Écoutez-la, puis offrez-la à ${name}</span></span>${icon(ICONS.next, 22)}</button>` : ''}
+        <div class="fam-hero">
+          <div class="fam-hero-txt">
+            <strong>${nDone ? `${nDone} histoire${nDone > 1 ? 's' : ''} sur ${nBuiltin} ${nDone > 1 ? 'ont' : 'a'} une voix` : 'Ici, c’est la famille qui raconte'}</strong>
+            <span>${nDone ? `${voiceNames.length} voix de la famille. Une même histoire peut être racontée par plusieurs proches : Lunoo les fait alterner.` : `Chaque histoire est lue par un proche (papa, maman, mamie, parrain…). Commencez par en demander une : il suffit d’un téléphone.`}</span>
+            <div class="fam-prog" aria-label="${nDone} sur ${nBuiltin}"><span style="width:${Math.round(nDone / nBuiltin * 100)}%"></span></div>
+          </div>
+          <div class="fam-hero-acts"><button type="button" class="btn primary" data-go="p-voix" data-p='{"invite":1}'>${icon(ICONS.famille, 20)}Demander une histoire</button></div>
         </div>
-        <div class="pstory-grid">${items.map((st) => `
-          <div class="pstory">
-            <div class="thumb sm" style="background:${st.bg}">${animalSVG(st.animal || 'hibou', { size: 80 })}</div>
-            <span class="story-title sm">${esc(st.title)}</span>
-            ${st.minutes ? `<span class="muted small">${storyLength(st.minutes).label} · environ ${st.minutes} min${st.amb ? ' · ambiance ' + (SOUNDS[st.amb] ? SOUNDS[st.amb].label.toLowerCase() : 'forêt') : ''}</span>` : ''}
-            <div class="pstory-foot">
-              ${st.recorded || st.kind === 'import' ? `<span class="tag fam">${st.kind === 'import' ? 'Fichier importé' : 'Voix : ' + esc(st.voice)}</span>` : '<span></span>'}
-              ${pl ? `<button type="button" class="icon-btn ${pl.storyIds.includes(st.id) ? 'in' : ''}" data-act="pl-toggle" data-v="${st.id}" aria-label="${pl.storyIds.includes(st.id) ? 'Retirer de' : 'Ajouter à'} la playlist">${icon(pl.storyIds.includes(st.id) ? ICONS.check : ICONS.plus, 20)}</button>` : ''}
-            </div>
-            <div class="pstory-actions">
-              ${st.kind === 'builtin' ? (window.MediaRecorder
-                ? `<button type="button" class="mini-btn rec" data-go="p-studio" data-p='{"id":"${st.id}"}'>${icon(ICONS.mic, 16)}${st.recorded ? 'Réenregistrer' : 'Enregistrer ma voix'}</button>`
-                : `<button type="button" class="mini-btn rec" data-go="p-voix">${icon(ICONS.mic, 16)}${st.recorded ? 'Changer la voix' : 'Faire enregistrer'}</button>`) : ''}
-              ${st.recorded ? `<button type="button" class="mini-btn" data-act="st-delete" data-v="${st.id}" data-k="${st.kind}" aria-label="Supprimer la voix">${icon(ICONS.trash, 16)}</button>` : ''}
-            </div>
-          </div>`).join('')}</div>
+        <div class="seg lib-seg">
+          <button type="button" class="${libView === 'stories' ? 'sel' : ''}" data-act="lib-view" data-v="stories">Par histoire</button>
+          <button type="button" class="${libView === 'voices' ? 'sel' : ''}" data-act="lib-view" data-v="voices">Par voix (${voiceNames.length})</button>
+        </div>
+        ${libView === 'voices' ? voicesView : storiesView}
       </div>
       <aside class="aside">
-        <span class="label">Ce soir, ${childName()} peut choisir</span>
-        ${chips('st-choose', [[1, '1'], [2, '2'], [3, '3'], ['pl', 'Playlist']], s.stories.mode === 'playlist' ? 'pl' : s.stories.choose)}
-        <div class="row-setting"><div class="row-text"><span class="row-title">Ambiance sonore</span><span class="row-desc">Pluie, vagues, grillons… très bas sous la voix</span></div><button type="button" class="switch ${s.stories.ambience !== false ? 'on' : ''}" role="switch" aria-checked="${s.stories.ambience !== false}" aria-label="Ambiance sonore" data-act="st-amb"><span></span></button></div>
-        <span class="muted small">Pour la sieste : ${s.stories.napChoose} histoire${s.stories.napChoose > 1 ? 's' : ''}. « Playlist » : la playlist choisie est lue telle quelle.</span>
+        <span class="label">Quand ${name} choisit, combien d’histoires ?</span>
+        <span class="muted small">Le soir</span>
+        ${countChips('st-count-soir', (s.launch.soir || {}).count == null ? 2 : s.launch.soir.count)}
+        <span class="muted small">À la sieste</span>
+        ${countChips('st-count-sieste', (s.launch.sieste || {}).count == null ? 1 : s.launch.sieste.count)}
+        <span class="muted small">Modifiable aussi au moment de lancer, où vous pouvez choisir vous-même ou « au hasard ».</span>
         <hr>
-        <div class="card-row"><span class="label">Playlists</span><button type="button" class="link-btn small" data-act="pl-new">${icon(ICONS.plus, 18)}Nouvelle</button></div>
-        ${s.playlists.length ? chips('pl-open', s.playlists.map((p) => [p.id, esc(p.name)]), openPl) : '<span class="muted small">Créez une playlist pour enchaîner plusieurs histoires.</span>'}
-        ${pl ? `<ol class="pl-list">${pl.storyIds.map((id, i) => { const st = stories.find((x) => x.id === id); return st ? `<li><span class="n">${i + 1}</span><span class="grow">${esc(st.title)}</span><button type="button" class="icon-btn" data-act="pl-move" data-i="${i}" data-d="-1" aria-label="Monter">${icon(ICONS.up, 18)}</button><button type="button" class="icon-btn" data-act="pl-toggle" data-v="${id}" aria-label="Retirer">${icon(ICONS.close, 18)}</button></li>` : ''; }).join('') || '<li class="muted">Ajoutez des histoires avec le bouton +.</li>'}</ol>
-          <div class="pl-foot">
-            <button type="button" class="btn ${s.stories.mode === 'playlist' && s.stories.playlistId === pl.id ? 'primary' : 'ghost'} sm" data-act="pl-use">${s.stories.mode === 'playlist' && s.stories.playlistId === pl.id ? 'Utilisée ce soir' : 'Utiliser ce soir'}</button>
-            <button type="button" class="link-btn small" data-act="pl-delete">Supprimer</button>
-          </div>` : ''}
+        <button type="button" class="btn ghost sm" data-act="st-import">${icon(ICONS.upload, 18)}Importer un son</button>
+        <span class="muted small">Un enregistrement fait ailleurs (fichier audio dont vous avez les droits).</span>
+        <input type="file" id="import-audio" accept="audio/*" hidden>
       </aside>
     </div>`;
     return parentLayout('p-stories', 'Histoires', body);
@@ -274,57 +326,44 @@ ctx.screens['p-stories'] = {
       await save(); toast('Histoire ajoutée'); render();
     };
   },
+  unmount() { if (ctx.route !== 'p-stories') stopTrack(); },
 };
-ctx.actions['st-tab'] = (b) => { storyTab = b.dataset.v; render(); };
 ctx.actions['st-import'] = () => {
   toast('Importez uniquement des sons dont vous avez les droits (votre voix, un ami…)');
   document.getElementById('import-audio').click();
 };
-ctx.actions['st-choose'] = (b) => {
-  const st = ctx.s.stories;
-  if (b.dataset.v === 'pl') {
-    if (!ctx.s.playlists.length) { toast('Créez d’abord une playlist'); return; }
-    st.mode = 'playlist'; st.playlistId = st.playlistId || ctx.s.playlists[0].id;
-  } else { st.mode = 'choice'; st.choose = Number(b.dataset.v); }
-  save(); render();
+ctx.actions['st-count-soir'] = (b) => { ctx.s.launch.soir = { ...(ctx.s.launch.soir || {}), count: Number(b.dataset.v) }; save(); render(); };
+ctx.actions['st-count-sieste'] = (b) => { ctx.s.launch.sieste = { ...(ctx.s.launch.sieste || {}), count: Number(b.dataset.v) }; save(); render(); };
+ctx.actions['lib-view'] = (b) => { stopTrack(); libView = b.dataset.v; render(); };
+ctx.actions['st-listen'] = (b) => {
+  const id = b.dataset.v, verId = b.dataset.ver, key = libKey(id, verId);
+  if (trackOn(key)) { stopTrack(); return render(); }
+  const v = versionsOf(ctx.s, id).find((x) => x.id === verId);
+  if (!v) return;
+  openTrack(key, () => versionBlobs(id, v), () => { if (ctx.route === 'p-stories') render(); })
+    .catch((e) => toast(e.message || 'Écoute impossible'));
 };
-ctx.actions['st-delete'] = async (b) => {
-  const id = b.dataset.v;
-  if (!(await confirmBox('Supprimer cet enregistrement ? Il ne pourra pas être récupéré.', 'Supprimer'))) return;
-  if (b.dataset.k === 'import') {
-    await audio.del(impKey(id));
-    ctx.s.customStories = ctx.s.customStories.filter((x) => x.id !== id);
-    ctx.s.playlists.forEach((p) => { p.storyIds = p.storyIds.filter((x) => x !== id); });
-  } else {
-    const n = (ctx.s.recordings[id] || {}).pages || 0;
-    for (let i = 0; i < n; i++) await audio.del(recKey(id, i));
-    delete ctx.s.recordings[id];
-  }
+ctx.actions['st-del-ver'] = async (b) => {
+  const id = b.dataset.v, verId = b.dataset.ver;
+  const v = versionsOf(ctx.s, id).find((x) => x.id === verId);
+  if (!v || !(await confirmBox(`Supprimer l’enregistrement de ${v.voice} ? Il ne pourra pas être récupéré.`, 'Supprimer'))) return;
+  stopTrack();
+  await removeVersion(ctx.s, id, verId);
   await save(); render();
 };
-ctx.actions['pl-new'] = async () => {
-  const name = await ask('Nom de la playlist', '', 'Soirée tout calme');
-  if (!name) return;
-  const p = { id: uid(), name, storyIds: [] };
-  ctx.s.playlists.push(p); openPl = p.id; await save(); render();
+ctx.actions['st-rename'] = async (b) => {
+  const old = b.dataset.v;
+  const nv = await ask(`Nouveau nom pour « ${old} »`, old, 'Mamie Jeanne, Papi…');
+  if (!nv || nv === old) return;
+  Object.keys(ctx.s.voices || {}).forEach((sid) => ctx.s.voices[sid].forEach((v) => { if (v.voice === old) v.voice = nv; }));
+  await save(); render();
 };
-ctx.actions['pl-open'] = (b) => { openPl = b.dataset.v; render(); };
-ctx.actions['pl-toggle'] = (b) => {
-  const p = ctx.s.playlists.find((x) => x.id === openPl); if (!p) return;
-  const i = p.storyIds.indexOf(b.dataset.v);
-  if (i >= 0) p.storyIds.splice(i, 1); else p.storyIds.push(b.dataset.v);
-  save(); render();
-};
-ctx.actions['pl-move'] = (b) => {
-  const p = ctx.s.playlists.find((x) => x.id === openPl); const i = Number(b.dataset.i);
-  if (!p || i === 0) return; [p.storyIds[i - 1], p.storyIds[i]] = [p.storyIds[i], p.storyIds[i - 1]]; save(); render();
-};
-ctx.actions['pl-use'] = () => { const st = ctx.s.stories; st.mode = 'playlist'; st.playlistId = openPl; save(); render(); };
-ctx.actions['pl-delete'] = async () => {
-  if (!(await confirmBox('Supprimer cette playlist ? Les histoires restent dans la bibliothèque.', 'Supprimer'))) return;
-  ctx.s.playlists = ctx.s.playlists.filter((x) => x.id !== openPl);
-  if (ctx.s.stories.playlistId === openPl) { ctx.s.stories.mode = 'choice'; ctx.s.stories.playlistId = null; }
-  openPl = null; await save(); render();
+ctx.actions['st-del-imp'] = async (b) => {
+  const id = b.dataset.v;
+  if (!(await confirmBox('Supprimer ce son importé ?', 'Supprimer'))) return;
+  await audio.del(impKey(id));
+  ctx.s.customStories = ctx.s.customStories.filter((x) => x.id !== id);
+  await save(); render();
 };
 
 // ---------- Veilleuse et nuit ----------
@@ -397,7 +436,6 @@ ctx.screens['p-sounds'] = {
 };
 ctx.actions['so-type'] = (b) => { ctx.s.sound.type = b.dataset.v; save(); if (ambiencePlaying()) startAmbience({ ...ctx.s.sound, dur: 1 }); render(); };
 ctx.actions['so-vol'] = (b) => { const so = ctx.s.sound; so.vol = Math.max(0, Math.min(so.cap, so.vol + Number(b.dataset.d))); save(); setAmbienceVolume(so); render(); };
-ctx.actions['st-amb'] = () => { ctx.s.stories.ambience = ctx.s.stories.ambience === false; save(); render(); };
 ctx.actions['so-dur'] = (b) => { ctx.s.sound.dur = Number(b.dataset.v); save(); render(); };
 ctx.actions['so-test'] = () => { if (ambiencePlaying()) stopAmbience(); else startAmbience({ ...ctx.s.sound, dur: 1 }); setTimeout(render, 50); };
 
