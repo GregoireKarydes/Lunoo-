@@ -1,0 +1,11 @@
+name = "lunoo-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Adresse du site Lunoo (sans / à la fin). Plusieurs adresses : séparez-les par des virgules.
+ALLOWED_ORIGINS = "https://gregoirekarydes.github.io"
+
+[[r2_buckets]]
+binding = "BOXES"
+bucket_name = "lunoo-voix"

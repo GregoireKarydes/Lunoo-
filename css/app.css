@@ -948,3 +948,19 @@ select.input { padding: 0 12px; }
   .onb-body.row { flex-direction: column; text-align: center; gap: 28px; }
   .anim-preview .ch-sayrow, .preview-host .ch-sayrow { flex-direction: column; }
 }
+
+/* Boîte aux lettres des voix (voix d'un proche) */
+.inbox.has-mail { box-shadow: inset 0 0 0 3px #F6C9C3; }
+.inbox > .btn { align-self: flex-start; }
+.inbox-item { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.inbox-item .thumb.sm { flex: none; width: 64px; height: 64px; }
+.inbox-item .grow { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inbox-item .grow strong { font-family: var(--display); font-weight: 600; font-size: 19px; }
+.inbox-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.inbox-acts .mini-btn.rec { flex: 0 0 auto; }
+.home-mail { width: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 20px; margin-bottom: 16px; border: 0; border-radius: var(--r); background: #FDE7E3; color: #A23A30; text-align: left; }
+.home-mail > span { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.home-mail strong { font-family: var(--display); font-weight: 600; font-size: 20px; }
+.home-mail span span { color: var(--ink); font-size: 15px; }
+.rv-progress { width: 100%; height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.rv-progress span { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }

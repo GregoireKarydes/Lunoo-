@@ -1,5 +1,6 @@
 // Espace parent : code, tableau de bord et réglages.
 import { ctx, esc, go, render, save, uid, fmtDur, sleepCheck, nextStep, launchNight, endNight, toMin, fromMin, awakeState } from './ctx.js';
+import { checkInbox, inboxCount } from './voix.js';
 import { daySlots, currentSlot, setOverride, moveSlot } from './clock.js';
 import { editMoment } from './moment-edit.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength } from './data.js';
@@ -149,7 +150,8 @@ ctx.screens['p-home'] = {
       const type = sleepTypeNow(s);
       const clock = s.clock.on ? currentSlot(s) : null;
       const stars = Object.keys((s.rewards && s.rewards.done[dayKey()]) || {}).length;
-      main = `${guideCard(s)}<button type="button" class="home-big" data-act="open-launch" data-v="${type}">${icon(ICONS.nuit, 46)}<span><strong>${type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</strong><span>Quelques questions, puis ${type === 'sieste' ? 'la sieste' : 'la nuit'} commence toute seule</span></span></button>
+      const mail = inboxCount();
+      main = `${mail ? `<button type="button" class="home-mail" data-go="p-voix">${icon(ICONS.coeur, 30)}<span><strong>${mail > 1 ? mail + ' nouvelles histoires' : 'Une nouvelle histoire'} enregistrée${mail > 1 ? 's' : ''} par un proche</strong><span>Écoutez-la, puis ajoutez-la pour ${name}</span></span>${icon(ICONS.next, 24)}</button>` : ''}${guideCard(s)}<button type="button" class="home-big" data-act="open-launch" data-v="${type}">${icon(ICONS.nuit, 46)}<span><strong>${type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</strong><span>Quelques questions, puis ${type === 'sieste' ? 'la sieste' : 'la nuit'} commence toute seule</span></span></button>
         <div class="home-actions-grid">
           ${clock ? `<button type="button" class="home-act" data-act="ov-next" data-v="${esc(clock.next.id)}">${icon(ICONS.next, 34)}<strong>Passer à « ${esc(clock.next.info.label)} »</strong></button>` : ''}
           <button type="button" class="home-act" data-act="free-stories">${icon(ICONS.histoire, 34)}<strong>Lancer des histoires</strong></button>
@@ -159,6 +161,11 @@ ctx.screens['p-home'] = {
           <details><summary>Afficher un autre moment</summary>${chips('ov-pick', clock.today.filter((x) => x.type !== 'reveil').map((x) => [x.id, `${x.time} ${esc(x.info.label)}`]), clock.cur.id)}</details></div>` : ''}`;
     }
     return parentLayout('p-home', new Date().getHours() < 17 ? 'Bonjour !' : 'Bonsoir !', main);
+  },
+  mount() {
+    // Courrier des proches : relevé discret (au plus une fois par minute), sans rien afficher si hors ligne.
+    const before = inboxCount();
+    checkInbox(false).then(() => { if (ctx.route === 'p-home' && inboxCount() !== before) render(); });
   },
 };
 ctx.actions['ov-next'] = (b) => { setOverride(ctx.s, b.dataset.v); save(); go('home'); };
