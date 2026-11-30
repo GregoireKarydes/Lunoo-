@@ -71,7 +71,7 @@ js/onboarding.js  premier lancement
 js/child.js       écrans de l'enfant
 js/parent.js      espace parent
 js/studio.js      studio voix (tutoriel du conteur, musique, bruitages au mot près, aperçu du rendu)
-js/align.js       suivi du texte pendant la lecture et placement automatique des bruitages
+js/align.js       placement automatique d'un bruitage quand le conteur ne l'a pas déclenché
 js/studio-help.js indications de lecture, voix des personnages, conseils après chaque page
 js/master.js      « mastering » des voix (silences, filtres, compression, volume, MP3)
 js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import, boîte aux lettres)
@@ -153,11 +153,11 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 
 - **Studio du conteur** pensé pour un proche qui découvre l'appli : tutoriel en 4 écrans, compte à rebours 3-2-1,
   la **musique de l'histoire démarre, se met en pause et repart avec l'enregistrement** (écouteurs conseillés).
-- **Texte qui s'allume en jaune** au rythme de la voix (il avance quand on parle, attend quand on se tait,
-  se recale à chaque point et s'adapte au débit du lecteur), et le bruitage part tout seul en arrivant sur son mot.
-- **Bruitages placés tout seuls au mot près** : après chaque page, les pauses de la prise sont calées sur les fins
-  de phrase, et chaque mot est situé au prorata de ses syllabes (`js/align.js`, sans reconnaissance vocale, hors ligne).
-  Sur 645 lectures simulées, 97 % des bruitages tombent à moins d'une demi-seconde du mot.
+- **Bruitages déclenchés par le conteur** : un gros bouton (🐋, 🦉…) au-dessus du bouton rouge indique le mot ;
+  on le touche en lisant, le bruitage part, et l'enfant l'entendra exactement à ce moment-là (on peut retoucher pour déplacer).
+- **S'il n'a pas touché**, le bruitage est placé tout seul : les pauses de la prise sont calées sur les fins de phrase
+  et le mot est situé au prorata de ses syllabes (`js/align.js`, hors ligne ; 97 % à moins d'une demi-seconde en simulation).
+- **Vieux iPad (iOS 12)** : le son généré (ambiance, bruitages, générique) est débloqué au toucher qui lance l'histoire.
 - **Aider à lire comme un conteur** : indications par page (voix posée, chuchoter, respirer avec l'enfant,
   ralentir à la fin…), voix de chaque personnage présent, et un conseil après chaque page
   (« Parfait ! », un peu rapide, trop faible, saturé, bruit de fond) avec « Refaire la page ».

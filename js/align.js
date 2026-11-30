@@ -1,9 +1,7 @@
-// Suivi du texte et placement automatique des bruitages, sans reconnaissance vocale (marche hors ligne, partout).
-// Principe : on découpe la page en mots et en phrases, on estime les syllabes, puis
-//  - pendant la lecture : le surlignage avance quand la voix parle, s'arrête quand elle se tait,
-//    et se recale au début de la phrase suivante à chaque vraie pause ;
-//  - après la prise : on repère les pauses de l'enregistrement et on les fait correspondre aux fins de phrase
-//    (programmation dynamique), puis on place chaque mot dans sa phrase au prorata des syllabes et du temps parlé.
+// Placement automatique d'un bruitage, sans reconnaissance vocale (marche hors ligne, partout).
+// Sert quand le conteur n'a pas touché le bouton du bruitage : on découpe la page en mots et en phrases,
+// on repère les pauses de l'enregistrement et on les fait correspondre aux fins de phrase
+// (programmation dynamique), puis on place chaque mot dans sa phrase au prorata des syllabes et du temps parlé.
 // Fichier sans dépendance (testable sous Node). Code lu par Safari 12 : pas de ?. ni ??.
 import { fxMatch } from './studio-help.js';
 
@@ -51,55 +49,6 @@ export function fxWordIndex(tok, text, name) {
   if (!m) return -1;
   for (let i = 0; i < tok.tokens.length; i++) if (tok.tokens[i].end > m.index) return i;
   return -1;
-}
-
-// ---------- Pendant la lecture ----------
-
-/**
- * Suiveur en direct. step(dtSec, level) à chaque image ; renvoie la position (en syllabes).
- * level = niveau du micro (crête 0..1). Le seuil se règle sur le bruit mesuré pendant le compte à rebours.
- */
-export function liveFollower(tok, baseline) {
-  const thr = Math.max(0.035, (baseline || 0) * 2.2);
-  const PAUSE = 0.32;        // silence qui compte comme une vraie pause
-  let rate = 3.3;            // syllabes par seconde parlée ; s'ajuste au débit du lecteur à chaque phrase
-  let pos = 0, sil = 0, smooth = 0, jumped = false, talk = 0, blocked = 0;
-  const sentOf = (p) => { for (let k = 0; k < tok.sentences.length; k++) { const s = tok.sentences[k]; if (p < s.syl0 + s.syl) return k; } return tok.sentences.length - 1; };
-  const next = (k) => {
-    const s = tok.sentences[k];
-    // Débit réel de cette phrase -> on se cale dessus pour la suivante.
-    if (talk > 0.6) rate = Math.max(2.2, Math.min(6.5, rate * 0.5 + (s.syl / talk) * 0.5));
-    pos = tok.sentences[k + 1].syl0; talk = 0; blocked = 0;
-  };
-  return {
-    get pos() { return pos; },
-    step(dt, level) {
-      smooth = smooth * 0.7 + level * 0.3;
-      const k = sentOf(pos), s = tok.sentences[k], cap = s.syl0 + s.syl - 0.3;
-      if (smooth > thr) {
-        sil = 0; jumped = false; talk += dt;
-        // On ne dépasse pas la fin de la phrase tant que le lecteur n'a pas marqué la pause…
-        if (pos >= cap) {
-          blocked += dt;
-          // …sauf s'il continue clairement à parler : il a enchaîné sans respirer.
-          if (blocked > 0.7 && k < tok.sentences.length - 1) next(k);
-        } else pos = Math.min(pos + dt * rate, cap);
-      } else {
-        sil += dt;
-        // Vraie pause en fin de phrase (au moins 55 % lus) : on passe à la phrase suivante.
-        const enough = pos > s.syl0 + s.syl * 0.55 || (sil > 0.42 && talk * 5 >= s.syl * 0.85); // lecteur rapide : il a eu le temps de finir
-        if (sil > PAUSE && !jumped && enough && k < tok.sentences.length - 1) { next(k); jumped = true; }
-      }
-      return pos;
-    },
-  };
-}
-
-/** Le mot en cours pour une position (index du token). */
-export function tokenAt(tok, pos) {
-  let idx = 0;
-  for (let i = 0; i < tok.tokens.length; i++) { if (tok.tokens[i].syl0 <= pos) idx = i; else break; }
-  return idx;
 }
 
 // ---------- Après la prise ----------

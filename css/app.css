@@ -448,12 +448,20 @@ select.input { padding: 0 12px; }
 .chars { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--body, inherit); font-size: 15px; color: #C9C5EE; }
 .chars span { background: #1A1C3D; border-radius: 12px; padding: 6px 12px; }
 .chars b { color: #fff; }
-.prompter .cur .w { transition: color .25s; }
-.prompter .cur .w.said { color: var(--moon); }
-.prompter .cur .w.now { color: var(--moon); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
-.fx-tag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 1.6em; height: 1.6em; margin: 0 2px; border-radius: 50%; border: 2px solid rgba(245,196,81,.5); background: rgba(245,196,81,.12); font-size: .75em; line-height: 1; padding: 0; }
-.fx-tag.pop { animation: fxPop .6s ease-out; background: var(--moon); }
-@keyframes fxPop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.fx-tag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 1.5em; height: 1.5em; margin: 0 2px; border-radius: 50%; border: 2px dashed rgba(245,196,81,.6); font-size: .7em; line-height: 1; }
+/* Gros bouton du bruitage, au-dessus du bouton rouge */
+.fx-big { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px; border-radius: 20px; border: 2px dashed #3A3D78; background: #1A1C3D; color: #ECEAF8; text-align: left; font: inherit; }
+.fx-big .fx-e { font-size: 34px; line-height: 1; flex: none; }
+.fx-big .fx-t { display: flex; flex-direction: column; min-width: 0; }
+.fx-big strong { font-family: var(--display); font-size: 19px; font-weight: 600; }
+.fx-big small { font-size: 14px; font-weight: 700; color: #A7A2D6; }
+.fx-big.live { border: 3px solid var(--moon); background: rgba(245,196,81,.14); }
+.fx-big.live small { color: var(--moon); }
+.fx-big.set { border-style: solid; border-color: #5BD39A; }
+.fx-big.set small { color: #5BD39A; }
+.fx-big[disabled] { opacity: .5; }
+.fx-big.pop { animation: fxPop .45s ease-out; }
+@keyframes fxPop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
 .countdown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 160px; height: 160px; border-radius: 50%; background: rgba(226,87,76,.92); color: #fff; font-family: var(--display); font-size: 96px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 18px rgba(226,87,76,.2); }
 .countdown[hidden] { display: none; }
 .countdown.pop { animation: cdPop .9s ease-out; }
@@ -485,7 +493,7 @@ select.input { padding: 0 12px; }
 .st-dots span { width: 10px; height: 10px; border-radius: 50%; background: #2A2D63; }
 .st-dots span.on { background: var(--moon); }
 .st-card .btn.xl { width: 100%; }
-@media (prefers-reduced-motion: reduce) { .fx-tag, .countdown.pop, .sp-pop { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .fx-big, .countdown.pop, .sp-pop { animation: none !important; } }
 
 /* ---------- Fenêtres et messages ---------- */
 .modal-wrap { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: rgba(18,19,43,.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
@@ -1309,4 +1317,44 @@ select.input { padding: 0 12px; }
   .prompter { padding: 14px 40px; gap: 12px; }
   .pnav { padding-top: 14px; padding-bottom: 14px; }
   .pmain { padding-top: 18px; }
+}
+
+/* Studio sur petit téléphone (iPhone SE…) : une seule ligne en haut, pas d'onde, boutons compacts, le texte garde la place. */
+@media (max-width: 600px) {
+  .studio-kicker { display: none; }
+  .studio-top { flex-wrap: nowrap; padding: 8px 10px; gap: 8px; }
+  .studio-top .grow { min-width: 0; }
+  .studio-title { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .studio-top .pill { padding: 6px 10px; min-height: 40px; font-size: 13px; gap: 4px; flex: none; }
+  .studio-top .round-btn { width: 40px; height: 40px; flex: none; }
+  .pages { padding: 6px 10px; }
+  .pages .page-btn { min-height: 38px; }
+  .studio .wave { display: none; }
+  .studio-main { min-height: 140px; }
+  .prompter { padding: 12px 14px; gap: 10px; }
+  .prompter .cur { font-size: 20px; }
+  .studio-bottom { padding: 8px 10px 12px; gap: 8px; }
+  .transport { gap: 8px; justify-content: space-between; }
+  .transport .timer { font-size: 17px; width: auto; }
+  .transport .rec-status { font-size: 14px; }
+  .transport .btn.primary { padding: 0 18px; min-height: 52px; }
+  .pause-btn { width: 52px; height: 52px; }
+  .rec-btn { width: 68px; height: 68px; border-width: 4px; }
+  .rec-btn span { width: 44px; height: 44px; }
+  .rec-btn.on span { width: 24px; height: 24px; }
+  .fx-big { min-height: 52px; padding: 6px 12px; gap: 10px; border-radius: 16px; }
+  .fx-big .fx-e { font-size: 28px; }
+  .fx-big strong { font-size: 16px; }
+  .fx-big small { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .coach { padding: 8px 10px; gap: 8px; border-radius: 14px; }
+  .coach .tip { font-size: 13px; padding: 6px 10px; }
+  .coach .tip ~ .tip { display: none; }
+}
+
+.lbl-s { display: none; }
+/* Tablette en portrait et téléphone : « Écouter » devient un rond, tout tient sur une ligne. */
+@media (max-width: 900px) {
+  .transport .lbl { display: none; }
+  .transport .lbl-s { display: inline; }
+  .transport .btn.studio-ghost { width: 52px; min-height: 52px; padding: 0; justify-content: center; border-radius: 50%; }
 }

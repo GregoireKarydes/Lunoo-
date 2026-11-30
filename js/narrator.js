@@ -3,7 +3,7 @@
 // Aucune voix de synthèse : sans enregistrement, l'histoire n'apparaît pas pour l'enfant.
 import { audio } from './store.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
-import { startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
+import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
 
 // Clé d'une page enregistrée. La version 'v0' garde l'ancien format (voix enregistrées avant les versions).
 export const recKey = (storyId, page, verId = 'v0') => (verId === 'v0' ? `rec:${storyId}:${page}` : `rec:${storyId}:${verId}:${page}`);
@@ -173,6 +173,8 @@ export function bedAt(item, i) {
  * Options de l'entrée (aperçu du studio) : getBlob(i) pour des pages en mémoire, from / to (pages), bare (sans générique).
  */
 export async function playStory(item, settings, cb = {}) {
+  // Tout de suite, pendant le toucher qui lance l'histoire : sinon un vieil iPad joue la voix sans ambiance ni bruitages.
+  try { unlockAudio(); } catch (e) { /* rien */ }
   let stopped = false, paused = false, current = null, url = null, clearMarks = null;
   const ctl = {
     get paused() { return paused; },

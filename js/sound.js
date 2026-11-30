@@ -13,6 +13,31 @@ export function audioContext() {
   return ctx;
 }
 
+// Vieux iPad (iOS 12) : le son généré reste muet tant qu'il n'a pas été « débloqué » pendant un toucher.
+// On le débloque à chaque toucher (un son vide), et la lecture d'une histoire le fait aussi tout de suite.
+export function unlockAudio() {
+  const ac = audioContext();
+  if (ac.state === 'running' && unlockAudio.done) return;
+  try {
+    const s = ac.createBufferSource();
+    s.buffer = ac.createBuffer(1, 1, 22050);
+    s.connect(ac.destination); s.start(0);
+    unlockAudio.done = true;
+  } catch (e) { /* rien */ }
+}
+if (typeof document !== 'undefined') ['touchend', 'click', 'keydown'].forEach((e) => document.addEventListener(e, () => { try { unlockAudio(); } catch (er) { /* rien */ } }, true));
+// Safari 12 : node.connect(x) ne renvoie rien, et a.connect(b).connect(c) plantait (donc aucun bruitage).
+(function () {
+  try {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC || !window.AudioNode) return;
+    const t = new OAC(1, 1, 22050), g = t.createGain();
+    if (g.connect(t.destination) !== undefined) return;
+    const orig = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest) { orig.apply(this, arguments); return dest; };
+  } catch (e) { /* rien */ }
+})();
+
 const buffers = {};
 function noiseBuffer(ac, kind) {
   if (buffers[kind]) return buffers[kind];
