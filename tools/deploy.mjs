@@ -124,6 +124,11 @@ function buildSite(relayUrl) {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of SITE_FILES) fs.cpSync(path.join(ROOT, f), path.join(OUT, f), { recursive: true });
+  // Le numéro affiché dans l'appli (js/update.js) doit suivre celui du cache hors ligne (sw.js).
+  const swV = (/const VERSION = 'lunoo-v([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) || [])[1];
+  const appV = (/APP_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'js', 'update.js'), 'utf8')) || [])[1];
+  if (swV !== appV) console.log(`  ⚠ versions différentes : sw.js ${swV} / js/update.js ${appV}`);
+  else console.log(`  version ${appV}`);
   // Vrais sons (facultatifs) : la liste des fichiers déposés dans assets/sons/ est écrite dans sons.json.
   const sonsDir = path.join(OUT, 'assets', 'sons');
   fs.mkdirSync(sonsDir, { recursive: true });

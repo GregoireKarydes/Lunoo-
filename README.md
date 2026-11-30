@@ -78,6 +78,7 @@ js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, i
 js/boite.js       boîte aux lettres : chiffrement AES-GCM et dialogue avec le relais
 js/track.js       écoute dans l'espace parent (lecture / pause, temps), avec ambiance et bruitages
 js/voice.js       lecture des voix par Web Audio (vieux iPad)
+js/update.js      numéro de version, mises à jour automatiques (toutes les heures, au calme) et à la demande
 js/tour.js        tutoriel (fin du premier lancement, puis espace parent › Tutoriel)
 js/legacy.js      compatibilité iOS 12 (script classique ES5)
 js/vendor/        qrcode.js (Kazuhiko Arase, MIT) ; lame.min.js (lamejs, LGPL-3.0, fichier séparé non modifié,
@@ -177,3 +178,10 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   MP3 en 44,1 kHz / 96 kbit/s (fini le grésillement), compression très douce.
 - **Écoute dans l'espace parent** : l'histoire complète avec musique et bruitages, juste lecture / pause et le temps ;
   plus de pause toute seule entre deux pages ; en pause, l'ambiance s'arrête aussi.
+
+## Version 1.25
+
+- **Mises à jour sans fermer l'appli** : la tablette cherche une nouvelle version toutes les heures et l'installe
+  au calme (sur l'écran de l'enfant, jamais la nuit, pendant une histoire ni dans l'espace parent).
+- **Tablette › Code et sauvegarde** : numéro de version et bouton « Chercher une mise à jour » (installation immédiate).
+- À chaque mise en ligne, changer ensemble `VERSION` (sw.js) et `APP_VERSION` (js/update.js) ; le déploiement prévient s'ils diffèrent.

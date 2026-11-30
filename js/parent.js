@@ -11,6 +11,7 @@ import { skipStory, toggleStoryAmbience, sleepNow } from './child.js';
 import { bedPlaying } from './sound.js';
 import { library, impKey, versionsOf, removeVersion, playable, findItem, itemKey } from './narrator.js';
 import { openTrack, stopTrack, trackOn, trackBar } from './track.js';
+import { APP_VERSION, updateState, checkNow } from './update.js';
 import { audio, exportBackup, importBackup } from './store.js';
 import { openLaunch } from './launch.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
@@ -331,6 +332,7 @@ ctx.screens['p-stories'] = {
   },
   unmount() { if (ctx.route !== 'p-stories') stopTrack(); },
 };
+ctx.actions['a-update'] = () => checkNow(() => { if (ctx.route === 'p-access') render(); });
 ctx.actions['st-import'] = () => {
   toast('Importez uniquement des sons dont vous avez les droits (votre voix, un ami…)');
   document.getElementById('import-audio').click();
@@ -487,7 +489,11 @@ ctx.screens['p-access'] = {
         <button type="button" class="btn ghost-dark" data-act="a-import">${icon(ICONS.upload, 20)}Importer</button>
         <input type="file" id="import-backup" accept="application/json,.json" hidden>
       </div>
-      <div class="span2 muted small">Lunoo 1.8 · toutes les données restent sur l'appareil · <button type="button" class="link-btn small" data-act="a-reset">Tout effacer</button></div>
+      <div class="card span2 upd">
+        <div class="grow"><strong>Version ${APP_VERSION}</strong><span>${{ checking: 'Recherche d’une nouvelle version…', uptodate: 'Lunoo est à jour.', found: 'Nouvelle version trouvée : elle s’installe, l’écran va se recharger.', offline: 'Impossible de vérifier : la tablette est-elle connectée au wifi ?' }[updateState.status] || 'Lunoo cherche les mises à jour toute seule, toutes les heures, et les installe quand personne n’utilise la tablette (jamais la nuit ni pendant une histoire).'}</span></div>
+        <button type="button" class="btn ghost" data-act="a-update" ${updateState.status === 'checking' ? 'disabled' : ''}>Chercher une mise à jour</button>
+      </div>
+      <div class="span2 muted small">Toutes les données restent sur l'appareil · <button type="button" class="link-btn small" data-act="a-reset">Tout effacer</button></div>
     </div>`;
     return parentLayout('p-access', 'Code et sauvegarde', body);
   },

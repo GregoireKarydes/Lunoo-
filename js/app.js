@@ -4,6 +4,7 @@ import { kv, loadSettings, saveSettings } from './store.js';
 import { cleanStoryRefs } from './narrator.js';
 import { audioContext, chime } from './sound.js';
 import { primeVoiceElement } from './voice.js';
+import { initUpdates } from './update.js';
 import { currentSlot, setOverride } from './clock.js';
 import { save } from './ctx.js';
 import './onboarding.js';
@@ -166,17 +167,7 @@ setInterval(async () => {
 
 // ---------- Démarrage ----------
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {});
-    // Nouvelle version installée : on recharge une fois pour l'afficher (sauf pendant la nuit ou une histoire).
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController) return;
-      const reload = () => location.reload();
-      if (ctx.night || ctx.ritual || ['player', 'brush'].includes(ctx.route)) document.addEventListener('visibilitychange', reload, { once: true });
-      else reload();
-    });
-  }
+  initUpdates(() => { if (ctx.route === 'p-access') render(); });
   // Lien « voix d'un proche » ouvert sur un téléphone : mode enregistreur, sans toucher aux réglages.
   const remote = remoteFromHash();
   if (remote) {
