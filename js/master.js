@@ -124,7 +124,7 @@ export async function masterTake(blob) {
   // 4. Volume : même niveau de parole pour toutes les pages, sans saturer ni trop remonter le bruit de fond.
   const b2 = analysePcm(out);
   let gain = b2.rms ? 0.11 / b2.rms : 1;
-  gain = Math.min(gain, 4);
+  gain = Math.min(gain, 8); // la voix arrive brute (sans réglage automatique du téléphone)
   let peak = 0;
   for (let k = 0; k < out.length; k++) { out[k] *= gain; const v = Math.abs(out[k]); if (v > peak) peak = v; }
   if (peak > 0.9) { const r = 0.9 / peak; for (let k = 0; k < out.length; k++) out[k] *= r; }

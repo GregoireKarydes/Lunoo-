@@ -132,9 +132,12 @@ export function coach(a, words) {
   const out = [];
   const talk = Math.max(1, a.end - a.start);
   const wpm = words / (talk / 60);
+  // Le micro enregistre sans réglage automatique du téléphone : une voix normale arrive assez bas, c'est voulu
+  // (le volume est remis à niveau ensuite). On ne prévient que si la voix se perd vraiment dans le bruit.
+  const snr = a.floor > 0 ? a.rms / a.floor : 99;
   if (a.clip > 0.0008) out.push({ k: 'warn', t: 'Le son sature : éloignez un peu le téléphone' });
-  else if (a.rms < 0.02) out.push({ k: 'warn', t: 'Un peu faible : rapprochez-vous du micro' });
-  if (a.floor > 0.015 && a.floor > a.rms * 0.3) out.push({ k: 'warn', t: 'Bruit de fond : cherchez un coin plus calme' });
+  else if (a.rms < 0.004) out.push({ k: 'warn', t: 'On vous entend à peine : rapprochez le téléphone de votre bouche' });
+  if (snr < 4 && a.rms >= 0.004) out.push({ k: 'warn', t: 'Bruit de fond : cherchez un coin plus calme' });
   if (words > 12 && wpm > 165) out.push({ k: 'warn', t: 'Un peu rapide : prenez votre temps, c’est l’heure du dodo' });
   if (!out.length) out.push({ k: 'ok', t: wpm < 135 ? 'Parfait : belle voix de conteur !' : 'Parfait !' });
   return out;
