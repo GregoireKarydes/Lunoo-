@@ -35,15 +35,31 @@ export const FX_INFO = {
 export const fxInfo = (name) => FX_INFO[name] || { e: '🎵', label: name, re: null };
 
 /**
+ * Trouve le mot déclencheur : les mots-clés sont essayés dans l'ordre (le plus parlant d'abord :
+ * « ooouuuh » avant « Océane »), et le premier qui apparaît dans le texte gagne.
+ * Renvoie { index, length } ou null.
+ */
+export function fxMatch(text, name) {
+  const re = fxInfo(name).re;
+  if (!re) return null;
+  const parts = []; let depth = 0, cur = '';
+  for (const c of re.source) {
+    if (c === '(') depth++; else if (c === ')') depth--;
+    if (c === '|' && depth === 0) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  parts.push(cur);
+  for (const p of parts) { const m = new RegExp(p, 'i').exec(text); if (m) return { index: m.index, length: m[0].length }; }
+  return null;
+}
+
+/**
  * Où placer l'icône d'un bruitage dans le texte d'une page : index juste après le mot déclencheur
  * (fin du mot), ou 0 si aucun mot ne correspond (l'icône se met alors au début).
  */
 export function fxPosition(text, name) {
-  const re = fxInfo(name).re;
-  if (!re) return 0;
-  const m = re.exec(text);
+  const m = fxMatch(text, name);
   if (!m) return 0;
-  let end = m.index + m[0].length;
+  let end = m.index + m.length;
   while (end < text.length && /[\wÀ-ÿ’'-]/.test(text[end])) end++;
   return end;
 }
@@ -116,7 +132,7 @@ export function coach(a, words) {
   const out = [];
   const talk = Math.max(1, a.end - a.start);
   const wpm = words / (talk / 60);
-  if (a.peak >= 0.985) out.push({ k: 'warn', t: 'Le son sature : éloignez un peu le téléphone' });
+  if (a.clip > 0.0008) out.push({ k: 'warn', t: 'Le son sature : éloignez un peu le téléphone' });
   else if (a.rms < 0.02) out.push({ k: 'warn', t: 'Un peu faible : rapprochez-vous du micro' });
   if (a.floor > 0.015 && a.floor > a.rms * 0.3) out.push({ k: 'warn', t: 'Bruit de fond : cherchez un coin plus calme' });
   if (words > 12 && wpm > 165) out.push({ k: 'warn', t: 'Un peu rapide : prenez votre temps, c’est l’heure du dodo' });

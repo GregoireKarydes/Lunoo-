@@ -72,10 +72,10 @@ function analysePcm(pcm) {
   let first = fr.findIndex((v) => v > thr);
   let last = fr.length - 1; while (last > 0 && fr[last] <= thr) last--;
   if (first < 0) { first = 0; last = fr.length - 1; }
-  let peak = 0; for (let i = 0; i < pcm.length; i++) { const a = Math.abs(pcm[i]); if (a > peak) peak = a; }
+  let peak = 0, clip = 0; for (let i = 0; i < pcm.length; i++) { const a = Math.abs(pcm[i]); if (a > peak) peak = a; if (a > 0.97) clip++; }
   const speechFrames = fr.filter((v) => v > thr);
   const rms = speechFrames.length ? Math.sqrt(speechFrames.reduce((s, v) => s + v * v, 0) / speechFrames.length) : 0;
-  return { duration: pcm.length / RATE, speech: speechFrames.length * 0.02, peak, rms, floor, thr, start: first * 0.02, end: (last + 1) * 0.02 };
+  return { duration: pcm.length / RATE, speech: speechFrames.length * 0.02, peak, clip: clip / Math.max(1, pcm.length), rms, floor, thr, start: first * 0.02, end: (last + 1) * 0.02 };
 }
 
 // Réponse impulsionnelle d'une petite pièce chaleureuse (bruit qui décroît, filtré).
@@ -108,7 +108,8 @@ function toMp3(pcm) {
 }
 
 /**
- * Traite une prise. Renvoie { blob, trim, info } : info = analyse de la prise brute (pour le coach), trim = secondes coupées au début (pour recaler les bruitages placés).
+ * Traite une prise. Renvoie { blob, trim, info, frames } : info = analyse de la prise brute (pour le coach),
+ * frames = énergie par tranche de 20 ms de la prise brute (pour placer les bruitages), trim = secondes coupées au début (pour recaler les bruitages placés).
  */
 export async function masterTake(blob) {
   const decoded = await decode(await new Response(blob).arrayBuffer());
@@ -156,5 +157,5 @@ export async function masterTake(blob) {
   for (let k = 0; k < fade; k++) { out[k] *= k / fade; out[out.length - 1 - k] *= k / fade; }
   // 6. Encodage.
   const mp3 = await loadLame();
-  return { blob: mp3 ? toMp3(out) : toWav(out), trim: start, info: a };
+  return { blob: mp3 ? toMp3(out) : toWav(out), trim: start, info: a, frames: frames(raw) };
 }

@@ -37,6 +37,7 @@ const FILES = [
   'js/tour.js',
   'js/master.js',
   'js/studio-help.js',
+  'js/align.js',
   'js/vendor/lame.min.js',
   'js/vendor/qrcode.js',
   'assets/awake.mp4',
