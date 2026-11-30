@@ -31,7 +31,7 @@ ctx.screens['p-anim'] = {
   },
 };
 
-function bar(k) {
+function bar(k, back) {
   const i = ORDER.indexOf(k);
   const prev = ORDER[(i - 1 + ORDER.length) % ORDER.length], next = ORDER[(i + 1) % ORDER.length];
   const label = CLOCK_TYPES[k] ? CLOCK_TYPES[k].label : (SPECIAL.find((x) => x[0] === k) || [])[1];
@@ -39,14 +39,14 @@ function bar(k) {
     <button type="button" class="icon-btn" data-go="anim-preview" data-p='{"k":"${prev}"}' aria-label="Précédent">${icon(ICONS.back, 20)}</button>
     <span>Aperçu : <strong>${esc(label || '')}</strong></span>
     <button type="button" class="icon-btn" data-go="anim-preview" data-p='{"k":"${next}"}' aria-label="Suivant">${icon(ICONS.next, 20)}</button>
-    <button type="button" class="btn primary sm" data-go="p-anim">${icon(ICONS.close, 18)}Fermer</button>
+    <button type="button" class="btn primary sm" data-go="${back || 'p-anim'}">${icon(ICONS.close, 18)}Fermer</button>
   </div>`;
 }
 
 ctx.screens['anim-preview'] = {
   render(p) {
     const k = p.k || 'bain';
-    if (k === 'nuit' || k === 'soon') return `<div class="preview-host">${ctx.screens.night.render({ phase: k === 'soon' ? 'soon' : 'night', preview: true })}${bar(k)}</div>`;
+    if (k === 'nuit' || k === 'soon') return `<div class="preview-host">${ctx.screens.night.render({ phase: k === 'soon' ? 'soon' : 'night', preview: true, showTouch: !p.exact })}${bar(k, p.back)}</div>`;
     if (k === 'wake') return `<div class="preview-host">${ctx.screens.wake.render()}${bar(k)}</div>`;
     const kind = k === 'fete' ? 'dents' : k;
     const t = CLOCK_TYPES[kind];

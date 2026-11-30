@@ -74,17 +74,21 @@ const SHAPES = {
     <path d="M56 156 L60 166 M78 162 L80 174 M100 164 L100 176 M122 162 L120 174 M144 156 L140 166" stroke="${b}" stroke-width="4" stroke-linecap="round"/>
     <path d="M86 140 Q100 150 114 140" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
   dauphin: (b, l) => `
-    <path d="M100 52 L128 22 L132 64 Z" fill="${b}"/>
-    <ellipse cx="100" cy="116" rx="66" ry="64" fill="${b}"/>
-    <ellipse cx="100" cy="160" rx="34" ry="18" fill="${l}"/>
-    <path d="M78 158 Q100 168 122 158" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <circle cx="100" cy="64" r="4" fill="${DARK}" opacity=".5"/>`,
+    <path d="M96 56 Q118 20 140 22 Q124 40 128 66 Z" fill="${b}"/>
+    <ellipse cx="34" cy="150" rx="22" ry="11" fill="${b}" transform="rotate(-30 34 150)"/><ellipse cx="166" cy="150" rx="22" ry="11" fill="${b}" transform="rotate(30 166 150)"/>
+    <ellipse cx="100" cy="116" rx="64" ry="62" fill="${b}"/>
+    <path d="M58 130 Q100 112 142 130 Q140 176 100 178 Q60 176 58 130 Z" fill="${l}"/>
+    <ellipse cx="100" cy="156" rx="26" ry="17" fill="${b}"/><ellipse cx="100" cy="160" rx="20" ry="12" fill="${l}"/>
+    <path d="M82 162 Q100 174 118 162" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="100" cy="62" r="4" fill="${DARK}" opacity=".45"/>`,
   tortue: (b, l) => `
-    <ellipse cx="100" cy="86" rx="88" ry="52" fill="${l}"/>
-    <path d="M30 86 Q100 40 170 86 M60 64 L74 90 M100 52 L100 84 M140 64 L126 90" stroke="#7A5530" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
-    <circle cx="100" cy="128" r="56" fill="${b}"/>
-    <path d="M84 150 Q100 160 116 150" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <circle cx="66" cy="134" r="7" fill="#F6A6A6" opacity=".7"/><circle cx="134" cy="134" r="7" fill="#F6A6A6" opacity=".7"/>`,
+    <ellipse cx="34" cy="150" rx="26" ry="13" fill="${b}" transform="rotate(-28 34 150)"/><ellipse cx="166" cy="150" rx="26" ry="13" fill="${b}" transform="rotate(28 166 150)"/>
+    <path d="M14 104 Q22 30 100 26 Q178 30 186 104 Z" fill="${l}"/>
+    <path d="M14 104 Q100 120 186 104" stroke="#7A5530" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M78 46 L122 46 L134 72 L100 88 L66 72 Z" fill="#9C6B39"/><path d="M34 76 L60 58 L66 72 L52 96 Z M166 76 L140 58 L134 72 L148 96 Z" fill="#9C6B39"/>
+    <circle cx="100" cy="132" r="50" fill="${b}"/>
+    <path d="M86 154 Q100 164 114 154" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="66" cy="138" rx="8" ry="5" fill="#F49AAE" opacity=".6"/><ellipse cx="134" cy="138" rx="8" ry="5" fill="#F49AAE" opacity=".6"/>`,
   poulpe: (b, l) => `
     ${[30, 60, 90, 120, 150].map((x, i) => `<path d="M${x + 10} 150 Q${x - 6} ${178 + (i % 2) * 8} ${x + 12} 192" stroke="${b}" stroke-width="20" fill="none" stroke-linecap="round"/>`).join('')}
     <ellipse cx="100" cy="104" rx="70" ry="72" fill="${b}"/>
@@ -98,10 +102,14 @@ const SHAPES = {
     <ellipse cx="100" cy="156" rx="40" ry="16" fill="${l}"/>
     <path d="M86 148 Q100 158 114 148" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
   phoque: (b, l) => `
-    <circle cx="100" cy="118" r="66" fill="${b}"/>
-    <circle cx="88" cy="146" r="16" fill="${l}"/><circle cx="112" cy="146" r="16" fill="${l}"/>
-    <ellipse cx="100" cy="134" rx="10" ry="7" fill="${DARK}"/>
-    <path d="M70 146 L44 140 M70 152 L44 156 M130 146 L156 140 M130 152 L156 156" stroke="${DARK}" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>`,
+    <ellipse cx="38" cy="168" rx="26" ry="12" fill="${b}" transform="rotate(-20 38 168)"/><ellipse cx="162" cy="168" rx="26" ry="12" fill="${b}" transform="rotate(20 162 168)"/>
+    <ellipse cx="100" cy="122" rx="68" ry="66" fill="${b}"/>
+    <circle cx="66" cy="72" r="5" fill="${DARK}" opacity=".18"/><circle cx="140" cy="80" r="4" fill="${DARK}" opacity=".18"/><circle cx="150" cy="150" r="6" fill="${DARK}" opacity=".15"/>
+    <ellipse cx="86" cy="148" rx="18" ry="15" fill="${l}"/><ellipse cx="114" cy="148" rx="18" ry="15" fill="${l}"/>
+    <ellipse cx="100" cy="136" rx="10" ry="7" fill="${DARK}"/>
+    <circle cx="80" cy="148" r="1.8" fill="${DARK}" opacity=".5"/><circle cx="88" cy="154" r="1.8" fill="${DARK}" opacity=".5"/><circle cx="112" cy="154" r="1.8" fill="${DARK}" opacity=".5"/><circle cx="120" cy="148" r="1.8" fill="${DARK}" opacity=".5"/>
+    <path d="M68 146 L42 140 M68 152 L42 158 M132 146 L158 140 M132 152 L158 158" stroke="${DARK}" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>`,
+
   // ---------- La Ferme des Tournesols ----------
   vache: (b, l) => `
     <path d="M62 60 Q52 36 64 30 M138 60 Q148 36 136 30" stroke="#E9D9B8" stroke-width="10" fill="none" stroke-linecap="round"/>
@@ -196,9 +204,17 @@ const SHAPES = {
 SHAPES.oursblanc = SHAPES.ours;
 
 
-const EYES_OPEN = `
-  <g class="eyes"><circle cx="78" cy="106" r="14" fill="#fff"/><circle cx="122" cy="106" r="14" fill="#fff"/>
-  <circle cx="80" cy="108" r="7" fill="${DARK}"/><circle cx="120" cy="108" r="7" fill="${DARK}"/></g>`;
+// Yeux « kawaii » : pupilles sombres et brillantes, avec deux reflets (plus doux que des yeux ronds et blancs).
+// patch : un rond clair derrière l'œil pour les animaux au visage foncé (mouton…).
+const eyesOpen = (patch) => `
+  <g class="eyes">
+  ${patch ? `<ellipse cx="80" cy="108" rx="15" ry="16" fill="${patch}"/><ellipse cx="120" cy="108" rx="15" ry="16" fill="${patch}"/>` : ''}
+  <ellipse cx="80" cy="108" rx="9.5" ry="11.5" fill="${DARK}"/><ellipse cx="120" cy="108" rx="9.5" ry="11.5" fill="${DARK}"/>
+  <circle cx="83.5" cy="103.5" r="3.8" fill="#fff"/><circle cx="123.5" cy="103.5" r="3.8" fill="#fff"/>
+  <circle cx="77" cy="113" r="1.7" fill="#fff" opacity=".85"/><circle cx="117" cy="113" r="1.7" fill="#fff" opacity=".85"/></g>`;
+// Joues roses (sauf pour les animaux qui en ont déjà, ou dont le museau est à cet endroit).
+const NO_CHEEKS = ['canard', 'grenouille', 'pingouin', 'tortue', 'elephant', 'poule', 'hippo', 'vache', 'zebre', 'girafe', 'ane', 'singe', 'crabe', 'herisson'];
+const cheeks = `<ellipse cx="62" cy="130" rx="9" ry="6" fill="#F49AAE" opacity=".55"/><ellipse cx="138" cy="130" rx="9" ry="6" fill="#F49AAE" opacity=".55"/>`;
 
 const eyesClosed = (l, lid = DARK) => `
   <path d="M66 106 Q78 118 90 106" stroke="${lid}" stroke-width="6" fill="none" stroke-linecap="round"/>
@@ -226,7 +242,8 @@ export function animalSVG(animal, opts = {}) {
   const aria = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"';
   return `<svg class="animal a-${animal} ${opts.cls || ''} ${opts.asleep ? 'asleep' : 'awake'}" viewBox="0 0 200 200" width="${size}" height="${size}" ${aria}>
     ${shape(pal.body, pal.belly)}
-    ${opts.asleep ? eyesClosed(pal.belly, lid) : EYES_OPEN}
+    ${NO_CHEEKS.indexOf(animal) < 0 ? cheeks : ''}
+    ${opts.asleep ? eyesClosed(pal.belly, lid) : eyesOpen(ANIMALS[animal] && ANIMALS[animal].eyePatch)}
   </svg>`;
 }
 

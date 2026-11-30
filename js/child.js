@@ -382,12 +382,17 @@ ctx.screens.night = {
           <h1>Le soleil se lève…</h1><p>Le hibou dort encore un peu. Reste au lit, c'est bientôt.</p></div>
       </div>`;
     }
-    const lvl = n.mode === 'off' ? 0 : (n.mode === 'faible' ? Math.min(n.level, 15) : Math.min(n.level, 40));
+    // Trois modes bien distincts :
+    // off = écran noir (l'animal n'apparaît que si l'enfant touche l'écran) ;
+    // faible = une lueur chaude et l'animal à peine visible, sans texte ;
+    // on = l'animal, le message et la barre du matin, bien visibles.
+    const mode = n.mode === 'faible' || n.mode === 'on' ? n.mode : 'off';
+    const op = mode === 'off' ? 0 : (mode === 'faible' ? 0.12 + Math.min(n.level, 15) / 60 : 0.5 + Math.min(n.level, 40) / 100);
     const tint = { ambre: '#E39A47', rouge: '#D9786E', lune: '#E9C46A' }[n.tint] || '#E39A47';
-    return `<div class="screen night" data-act="night-touch" aria-label="Nuit">
+    return `<div class="screen night mode-${mode}" data-act="night-touch" aria-label="Nuit">
       ${parentCorner('#000', '#3A2A1A', 0.25)}
-      <div class="night-animal ${lvl ? 'visible' : ''} ${p.preview && !lvl ? 'touched' : ''}" id="night-animal" style="--lvl:${lvl ? Math.min(0.9, 0.45 + lvl / 80).toFixed(2) : 0}">
-        <div class="night-glow" style="background:${tint}"></div>
+      <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op.toFixed(2)}">
+        <div class="night-glow" style="--tint:${tint}"></div>
         ${animalSVG('hibou', { colors: { body: '#7A4A33', belly: '#8E6E5C' }, size: 260, asleep: true, cls: 'sleep-breath' })}
         <p class="night-text">C'est encore l'heure de dormir</p>
         <p class="night-sub">Chut… le hibou dort encore. On reste dans son lit.</p>

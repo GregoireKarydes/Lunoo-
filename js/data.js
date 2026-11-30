@@ -21,7 +21,7 @@ export const ANIMALS = {
   castor: { label: 'Castor', art: 'le castor', de: 'du castor', colors: { body: '#A0673F', belly: '#E8C9A6' } },
   pingouin: { label: 'Pingouin', art: 'le pingouin', de: 'du pingouin', colors: { body: '#2F3550', belly: '#F4F1EA' } },
   chien: { label: 'Chien', art: 'le chien', de: 'du chien', colors: { body: '#D9A066', belly: '#F6E3C8' } },
-  mouton: { label: 'Mouton', art: 'le mouton', de: 'du mouton', colors: { body: '#5B4B45', belly: '#F7F3EC' }, lid: '#F7F3EC' },
+  mouton: { label: 'Mouton', art: 'le mouton', de: 'du mouton', colors: { body: '#5B4B45', belly: '#F7F3EC' }, lid: '#F7F3EC', eyePatch: '#F7F3EC' },
   // La Baie des Coquillages
   baleine: { label: 'Baleine', art: 'la baleine', de: 'de la baleine', colors: { body: '#4F7FD1', belly: '#CFE0F7' } },
   dauphin: { label: 'Dauphin', art: 'le dauphin', de: 'du dauphin', colors: { body: '#6FA8C9', belly: '#E3F1F8' } },

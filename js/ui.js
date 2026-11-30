@@ -102,3 +102,21 @@ export function confirmBox(question, okLabel = 'Confirmer') {
     d.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) { d.remove(); resolve(b.dataset.r === '1'); } });
   });
 }
+
+// Sélecteur à flèches « ‹ 4 › » pour un nombre d'histoires (1 à 10, puis « sans limite » si permis).
+export const countOrder = (allowInf) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].concat(allowInf ? [0] : []);
+export function nextCount(cur, d, allowInf) {
+  const o = countOrder(allowInf);
+  let i = o.indexOf(cur); if (i < 0) i = 1;
+  return o[Math.max(0, Math.min(o.length - 1, i + d))];
+}
+/** attr(d) renvoie les attributs du bouton (ex. d => `data-act="x" data-d="${d}"`). */
+export function arrowCount(attr, value, allowInf, big = false) {
+  const o = countOrder(allowInf), i = o.indexOf(value);
+  const label = value ? `${value} histoire${value > 1 ? 's' : ''}` : 'Sans limite';
+  return `<div class="arrowcount ${big ? 'big' : ''}" role="group" aria-label="Nombre d’histoires : ${label}">
+    <button type="button" class="ac-btn" ${attr(-1)} ${i <= 0 ? 'disabled' : ''} aria-label="Moins">‹</button>
+    <span class="ac-val"><strong>${value || '∞'}</strong><small>${value ? `histoire${value > 1 ? 's' : ''}` : 'sans limite'}</small></span>
+    <button type="button" class="ac-btn" ${attr(1)} ${i >= o.length - 1 ? 'disabled' : ''} aria-label="Plus">›</button>
+  </div>`;
+}

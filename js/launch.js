@@ -4,6 +4,7 @@
 import { ctx, esc, go, save, launchNight, launchStories, fmtDur } from './ctx.js';
 import { ICONS, SOUNDS, storyLength, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon } from './animal.js';
+import { arrowCount, nextCount } from './ui.js';
 import { playable, recordedStoryCount } from './narrator.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
 
@@ -103,6 +104,18 @@ function noStories() {
   </div>`;
 }
 
+// Pied des étapes « combien » et « lesquelles » : soit on règle le son et la lumière, soit on lance tout de suite
+// avec les mêmes réglages que la dernière fois (pour aller plus vite au lit).
+function fastFoot(nextAct, disabled) {
+  const prev = !isFree() && ctx.s.launch && ctx.s.launch[W.type] && ctx.s.launch[W.type].done;
+  if (isFree() || !prev) return `<button type="button" class="btn primary" data-w="${nextAct}" ${disabled ? 'disabled' : ''}>${isFree() ? 'Suivant' : 'Suivant'}</button>`;
+  return `<div class="fast-foot">
+    <button type="button" class="btn ghost" data-w="${nextAct}" ${disabled ? 'disabled' : ''}>Changer son et lumière</button>
+    <button type="button" class="btn primary" data-w="go-fast" data-next="${nextAct}" ${disabled ? 'disabled' : ''}>${icon(ICONS.nuit, 22)}Comme la dernière ${W.type === 'sieste' ? 'sieste' : 'nuit'}</button>
+    <span class="muted small fast-sum">${soundTxt()} · ${lightTxt()}</span>
+  </div>`;
+}
+
 function body() {
   const s = ctx.s;
   const items = playable(s);
@@ -119,12 +132,11 @@ function body() {
     };
     case 'count': {
       const child = W.mode === 'child';
-      const opts = child ? COUNTS.concat([0]) : COUNTS;
       return {
         q: child ? `Combien d’histoires pour ${name()} ?` : 'Combien d’histoires au hasard ?',
-        sub: child ? `${name()} les choisit sur l’écran en touchant les images. « Sans limite » : autant d’histoires que l’envie le dit.` : `Parmi les ${recordedStoryCount(s)} histoires qui ont une voix.`,
-        html: `<div class="wz-grid g6">${opts.map((n) => tile(`data-w="count" data-v="${n}"`, n ? `<strong class="big-n">${n}</strong><span>histoire${n > 1 ? 's' : ''}</span>` : `<strong class="big-n">∞</strong><span>sans limite</span>`, W.count === n)).join('')}</div>${stockWarning()}`,
-        foot: `<button type="button" class="btn primary" data-w="count-ok">Suivant</button>`,
+        sub: child ? `${name()} les choisit sur l’écran en touchant les images. Tout en haut : « sans limite ».` : `Parmi les ${recordedStoryCount(s)} histoires qui ont une voix.`,
+        html: `${arrowCount((d) => `data-w="count-step" data-v="${d}"`, W.count, child, true)}${stockWarning()}`,
+        foot: fastFoot('count-ok'),
       };
     }
     case 'pick': {
@@ -135,18 +147,19 @@ function body() {
       if (W.len !== 'all') list = list.filter((x) => x.minutes && storyLength(x.minutes).id === W.len);
       if (W.world !== 'all') list = list.filter((x) => x.world === W.world);
       const worlds = WORLD_ORDER.filter((w) => items.some((x) => x.world === w));
+      list = list.slice().sort((a, b) => WORLD_ORDER.indexOf(a.world) - WORLD_ORDER.indexOf(b.world));
       const total = W.ids.reduce((t, id) => t + ((items.find((x) => x.key === id) || {}).minutes || 0), 0);
       const chip = (w, v, label) => `<button type="button" class="chip ${W[w] === v ? 'sel' : ''}" aria-pressed="${W[w] === v}" data-w="f-${w}" data-v="${esc(v)}">${label}</button>`;
       return {
         q: 'Quelles histoires ?',
         sub: 'Touchez-les dans l’ordre de lecture.',
         html: `<div class="wz-filters">
-            ${Object.keys(voices).length > 1 ? `<div class="wz-frow"><span class="label">Voix</span><div class="chips">
+            ${Object.keys(voices).length ? `<div class="wz-frow"><span class="label">Qui raconte ?</span><div class="chips">
               ${chip('voice', 'all', `Toutes (${items.length})`)}
               ${Object.keys(voices).sort().map((v) => chip('voice', v, `${icon(ICONS.coeur, 14)}${esc(v)} (${voices[v]})`)).join('')}
             </div></div>` : ''}
-            ${worlds.length > 1 ? `<div class="wz-frow"><span class="label">Où ?</span><div class="chips">
-              ${chip('world', 'all', 'Partout')}${worlds.map((w) => chip('world', w, WORLDS[w].short)).join('')}
+            ${worlds.length ? `<div class="wz-frow"><span class="label">Où ?</span><div class="chips">
+              ${chip('world', 'all', 'Partout')}${worlds.map((w) => chip('world', w, `<span class="chip-ico">${animalSVG(WORLDS[w].animal, { size: 26 })}</span>${WORLDS[w].short}`)).join('')}
             </div></div>` : ''}
             <div class="wz-frow"><span class="label">Durée</span><div class="chips">
               ${chip('len', 'all', 'Toutes')}${chip('len', 'courte', 'Courtes')}${chip('len', 'moyenne', 'Moyennes')}${chip('len', 'longue', 'Longues')}
@@ -160,7 +173,7 @@ function body() {
                 <span class="wz-voice fam">${icon(ICONS.coeur, 14)} ${esc(x.voice)}</span></span>
             </button>`; }).join('')}</div>` : '<p class="muted center">Aucune histoire avec ces filtres.</p>'}`,
         foot: `<div class="wz-total">${W.ids.length ? `<strong>${W.ids.length} histoire${W.ids.length > 1 ? 's' : ''}</strong> · environ <strong>${total} min</strong> au total <button type="button" class="link-btn small" data-w="clear">tout retirer</button>` : '<span class="muted">Aucune histoire choisie</span>'}</div>
-          <button type="button" class="btn primary" data-w="pick-ok" ${W.ids.length ? '' : 'disabled'}>Suivant</button>`,
+          ${fastFoot('pick-ok', !W.ids.length)}`,
       };
     }
     case 'sound': {
@@ -215,6 +228,10 @@ function body() {
 const FLOW = ['stories', 'sound', 'light', 'recap'];
 function draw() {
   if (!el || !W) return;
+  // Même étape : on garde la position dans la liste (choisir une histoire ne doit pas remonter en haut).
+  const prevBody = el.querySelector('.wz-body');
+  const keep = prevBody && W.lastStep === W.step ? prevBody.scrollTop : 0;
+  W.lastStep = W.step;
   const b = body();
   const pos = Math.max(0, FLOW.indexOf({ count: 'stories', pick: 'stories', dur: 'sound' }[W.step] || W.step));
   const showDots = W.step !== 'recap' && !W.edit && !isFree();
@@ -229,6 +246,14 @@ function draw() {
     <div class="wz-body">${b.html}</div>
     ${b.foot ? `<div class="wz-foot">${b.foot}</div>` : ''}
   </div>`;
+  if (keep) { const nb = el.querySelector('.wz-body'); if (nb) nb.scrollTop = keep; }
+}
+
+function launchNow() {
+  persist(true);
+  const type = W.type, plan = { mode: W.mode, ids: [...W.ids], count: W.count };
+  close();
+  if (type === 'free') launchStories(plan); else launchNight(type, plan);
 }
 
 function onClick(e) {
@@ -253,6 +278,8 @@ function onClick(e) {
       persist();
       return after('sound');
     case 'count': W.count = Number(v); return draw();
+    case 'count-step': W.count = nextCount(W.count, Number(v), W.mode === 'child'); return draw();
+    case 'go-fast': return launchNow();
     case 'count-ok': persist(); return after('sound');
     case 'story': {
       const i = W.ids.indexOf(v);
@@ -283,11 +310,6 @@ function onClick(e) {
     case 'snd-ok': return s.sound.type === 'aucun' ? after('light') : to('dur');
     case 'dur': s.sound.dur = Number(v); save(); return after('light');
     case 'light': s.night.mode = v; save(); W.edit = false; return to('recap');
-    case 'go': {
-      persist(true);
-      const type = W.type, plan = { mode: W.mode, ids: [...W.ids], count: W.count };
-      close();
-      if (type === 'free') launchStories(plan); else launchNight(type, plan);
-    }
+    case 'go': return launchNow();
   }
 }

@@ -134,3 +134,13 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **23 nouveaux animaux** dessinés : baleine, dauphin, tortue, poulpe, crabe, phoque, vache, cochon, poule, âne, chèvre, lion, éléphant, girafe, zèbre, hippopotame, singe, marmotte, écureuil, hérisson, cerf, ours blanc.
 - **Nouvelles ambiances** (fond de la mer, soir dans la savane, ferme, alpage, neige) et **nouveaux bruitages** (baleine, mouettes, clapotis, meuh, cloches, tambour, éléphant, marmotte, sabots, poussins, pas dans la neige).
 - Histoires rangées par coin du pays dans la bibliothèque, l'invitation, le lancement (« Où ? ») et le choix de l'enfant (onglets avec l'animal).
+
+## Version 1.22
+
+- **Tutoriel interactif** : une phrase par étape, on fait soi-même le geste sur la maquette (toucher, garder le doigt appuyé) pour avancer.
+- **Animaux plus doux** : yeux brillants avec reflets, joues roses ; tortue, dauphin et phoque redessinés pour être reconnaissables.
+- **Nombre d'histoires** au sélecteur à flèches « ‹ 4 › » (1 à 10, puis « sans limite »), dans l'espace parent et au lancement.
+- **« Comme la dernière nuit »** : une fois les histoires choisies, on lance directement avec le son et la lumière de la dernière fois.
+- **Choisir les histoires** par voix (« Qui raconte ? ») et par coin du pays (« Où ? »), filtres toujours visibles.
+- **Plus de saut de défilement** quand on touche un bouton (espace parent, tutoriel, fenêtre « Lancer » dont seule la liste défile).
+- **Veilleuse** : trois modes nettement différents (écran noir / lueur très faible sans texte / hibou et message visibles), lueur en dégradé fluide sur les vieux iPad, aperçu en direct et test en plein écran dans le menu.

@@ -6,7 +6,7 @@ import { editMoment } from './moment-edit.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon } from './animal.js';
 import { canDo, dayKey } from './rewards.js';
-import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox } from './ui.js';
+import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox, arrowCount, nextCount } from './ui.js';
 import { skipStory, toggleStoryAmbience, sleepNow } from './child.js';
 import { bedPlaying } from './sound.js';
 import { library, impKey, versionsOf, removeVersion, versionBlobs, playable } from './narrator.js';
@@ -214,7 +214,7 @@ ctx.changes['child-age'] = (el) => { ctx.s.child.age = el.value ? Number(el.valu
 // Celles sans voix sont grisées ici, et invisibles au moment de lancer.
 let libView = 'stories';
 const fmtDate = (d) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
-const countChips = (act, cur) => chips(act, [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [0, 'Sans limite']], cur);
+const countChips = (act, cur) => arrowCount((d) => `data-act="${act}" data-d="${d}"`, cur, true);
 const libKey = (sid, vid) => 'lib:' + sid + '~' + vid;
 // Une ligne « voix » : écouter (lecteur complet), supprimer.
 function verRow(st, v, label) {
@@ -335,8 +335,8 @@ ctx.actions['st-import'] = () => {
   toast('Importez uniquement des sons dont vous avez les droits (votre voix, un ami…)');
   document.getElementById('import-audio').click();
 };
-ctx.actions['st-count-soir'] = (b) => { ctx.s.launch.soir = { ...(ctx.s.launch.soir || {}), count: Number(b.dataset.v) }; save(); render(); };
-ctx.actions['st-count-sieste'] = (b) => { ctx.s.launch.sieste = { ...(ctx.s.launch.sieste || {}), count: Number(b.dataset.v) }; save(); render(); };
+ctx.actions['st-count-soir'] = (b) => { const l = ctx.s.launch.soir || {}; ctx.s.launch.soir = { ...l, count: nextCount(l.count == null ? 2 : l.count, Number(b.dataset.d), true) }; save(); render(); };
+ctx.actions['st-count-sieste'] = (b) => { const l = ctx.s.launch.sieste || {}; ctx.s.launch.sieste = { ...l, count: nextCount(l.count == null ? 1 : l.count, Number(b.dataset.d), true) }; save(); render(); };
 ctx.actions['lib-view'] = (b) => { stopTrack(); libView = b.dataset.v; render(); };
 ctx.actions['st-listen'] = (b) => {
   const id = b.dataset.v, verId = b.dataset.ver, key = libKey(id, verId);
@@ -379,7 +379,14 @@ ctx.screens['p-night'] = {
       ['on', 'Reste allumé', 'L’animal endormi reste visible toute la nuit.', 'Déconseillé', 'bad', 0.8],
     ];
     const tint = { ambre: '#E39A47', rouge: '#D9786E', lune: '#E9C46A' };
+    const desc = { off: 'Écran noir : rien ne brille. Si l’enfant touche l’écran, le hibou endormi apparaît 10 secondes.', faible: 'Une lueur chaude et le hibou à peine visible. Pas de texte, rien qui éblouit.', on: 'Le hibou, le message « c’est encore l’heure de dormir » et la barre du matin restent visibles.' }[n.mode] || '';
     const body = `
+      <div class="night-preview">
+        <div class="nm-frame" aria-label="Aperçu de l’écran la nuit"><div class="nm-inner">${ctx.screens.night.render({ phase: 'night', preview: true })}</div></div>
+        <div class="nm-side"><span class="label">Aperçu</span><span>${desc}</span>
+          <button type="button" class="btn ghost sm" data-go="anim-preview" data-p='{"k":"nuit","back":"p-night","exact":1}'>${icon(ICONS.nuit, 18)}Voir en plein écran</button>
+          <span class="muted small">Pour bien juger, baissez la lumière de la pièce.</span></div>
+      </div>
       <div class="grid3" role="radiogroup" aria-label="Mode de nuit">${modes.map(([id, l, d, tag, cls, op]) => `
         <button type="button" role="radio" aria-checked="${n.mode === id}" class="mode-card ${n.mode === id ? 'sel' : ''}" data-act="n-mode" data-v="${id}">
           <span class="mode-preview"><span style="background:${tint[n.tint]};opacity:${op}"></span></span>

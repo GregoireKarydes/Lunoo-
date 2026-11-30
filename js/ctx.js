@@ -29,15 +29,30 @@ export function go(route, params = {}) {
   render();
 }
 
+// Zones qui défilent : on garde leur position quand on redessine le même écran (toucher un bouton ne doit pas
+// remonter en haut de la page).
+const SCROLLERS = ['.pmain', '.story-grid', '.tour-body', '.inv-list', '.wz-body', '.rv-body'];
+let lastKey = null;
 export function render() {
   const scr = ctx.screens[ctx.route] || ctx.screens.home;
+  // Même écran (et même étape du tutoriel) : on garde la position de défilement.
+  const key = ctx.route + (ctx.route === 'tour' ? ':' + (ctx.params.i || 0) : '');
+  const same = key === lastKey;
+  lastKey = key;
+  const saved = same ? { win: window.pageYOffset || 0, root: ctx.root.scrollTop, els: SCROLLERS.map((sel) => { const e = ctx.root.querySelector(sel); return e ? e.scrollTop : 0; }) } : null;
   if (ctx.current && ctx.current.unmount) ctx.current.unmount();
   ctx.current = scr;
   ctx.root.innerHTML = scr.render(ctx.params);
-  ctx.root.scrollTop = 0;
-  window.scrollTo(0, 0);
+  if (saved) {
+    ctx.root.scrollTop = saved.root;
+    SCROLLERS.forEach((sel, i) => { const e = ctx.root.querySelector(sel); if (e && saved.els[i]) e.scrollTop = saved.els[i]; });
+    window.scrollTo(0, saved.win);
+  } else {
+    ctx.root.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
   if (scr.mount) scr.mount(ctx.root, ctx.params);
-  const focus = ctx.root.querySelector('[autofocus]');
+  const focus = !saved && ctx.root.querySelector('[autofocus]');
   if (focus) focus.focus();
 }
 
