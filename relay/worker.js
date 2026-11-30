@@ -95,8 +95,8 @@ async function ownsBox(req, id) {
 }
 
 function corsHeaders(req, env) {
-  const allowed = String(env.ALLOWED_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean);
-  const origin = req.headers.get('Origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '*').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const origin = (req.headers.get('Origin') || '').toLowerCase();
   const ok = allowed.includes('*') || allowed.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return {
     'Access-Control-Allow-Origin': ok ? (origin || '*') : allowed[0],
