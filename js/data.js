@@ -22,6 +22,32 @@ export const ANIMALS = {
   pingouin: { label: 'Pingouin', art: 'le pingouin', de: 'du pingouin', colors: { body: '#2F3550', belly: '#F4F1EA' } },
   chien: { label: 'Chien', art: 'le chien', de: 'du chien', colors: { body: '#D9A066', belly: '#F6E3C8' } },
   mouton: { label: 'Mouton', art: 'le mouton', de: 'du mouton', colors: { body: '#5B4B45', belly: '#F7F3EC' }, lid: '#F7F3EC' },
+  // La Baie des Coquillages
+  baleine: { label: 'Baleine', art: 'la baleine', de: 'de la baleine', colors: { body: '#4F7FD1', belly: '#CFE0F7' } },
+  dauphin: { label: 'Dauphin', art: 'le dauphin', de: 'du dauphin', colors: { body: '#6FA8C9', belly: '#E3F1F8' } },
+  tortue: { label: 'Tortue', art: 'la tortue', de: 'de la tortue', colors: { body: '#7CB86A', belly: '#B98A4E' } },
+  poulpe: { label: 'Poulpe', art: 'le poulpe', de: 'du poulpe', colors: { body: '#E8738A', belly: '#F9C7D1' } },
+  crabe: { label: 'Crabe', art: 'le crabe', de: 'du crabe', colors: { body: '#EE6A4C', belly: '#FDD9C9' } },
+  phoque: { label: 'Phoque', art: 'le phoque', de: 'du phoque', colors: { body: '#9AA3B4', belly: '#E6E9EF' } },
+  // La Ferme des Tournesols
+  vache: { label: 'Vache', art: 'la vache', de: 'de la vache', colors: { body: '#F7F3EC', belly: '#F4B6C2' }, lid: '#1F2250' },
+  cochon: { label: 'Cochon', art: 'le cochon', de: 'du cochon', colors: { body: '#F4A9B8', belly: '#F9D2DA' } },
+  poule: { label: 'Poule', art: 'la poule', de: 'de la poule', colors: { body: '#E6B07A', belly: '#FBE6CF' } },
+  ane: { label: 'Âne', art: 'l’âne', de: 'de l’âne', colors: { body: '#9C9A9F', belly: '#E7E3DE' } },
+  chevre: { label: 'Chèvre', art: 'la chèvre', de: 'de la chèvre', colors: { body: '#EDE4D3', belly: '#FFFFFF' } },
+  // La Grande Savane
+  lion: { label: 'Lion', art: 'le lion', de: 'du lion', colors: { body: '#F2B84B', belly: '#FCE6B5' } },
+  elephant: { label: 'Éléphant', art: 'l’éléphant', de: 'de l’éléphant', colors: { body: '#A3A9C2', belly: '#E4C6CF' } },
+  girafe: { label: 'Girafe', art: 'la girafe', de: 'de la girafe', colors: { body: '#F5CF6B', belly: '#FBEBC0' } },
+  zebre: { label: 'Zèbre', art: 'le zèbre', de: 'du zèbre', colors: { body: '#FAFAF7', belly: '#B8B8C2' } },
+  hippo: { label: 'Hippopotame', art: 'l’hippopotame', de: 'de l’hippopotame', colors: { body: '#9A8FC2', belly: '#D9C6E6' } },
+  singe: { label: 'Singe', art: 'le singe', de: 'du singe', colors: { body: '#A86B45', belly: '#F2D3B3' } },
+  // Les Montagnes Bleues et la Banquise
+  marmotte: { label: 'Marmotte', art: 'la marmotte', de: 'de la marmotte', colors: { body: '#B78755', belly: '#EBD3B2' } },
+  ecureuil: { label: 'Écureuil', art: 'l’écureuil', de: 'de l’écureuil', colors: { body: '#D9773E', belly: '#F8DCC2' } },
+  herisson: { label: 'Hérisson', art: 'le hérisson', de: 'du hérisson', colors: { body: '#7A5B48', belly: '#EFD8BF' } },
+  cerf: { label: 'Cerf', art: 'le cerf', de: 'du cerf', colors: { body: '#B57A4E', belly: '#F0DCC4' } },
+  oursblanc: { label: 'Ours blanc', art: 'l’ours blanc', de: 'de l’ours blanc', colors: { body: '#F3F6F9', belly: '#D6E2EC' }, lid: '#1F2250' },
 };
 
 // Chaque moment a son animal : l'enfant le reconnaît d'un coup d'œil, même sans lire.
@@ -109,6 +135,12 @@ export const SOUNDS = {
   ruisseau: { label: 'Ruisseau' },
   feu: { label: 'Feu de bois' },
   boite: { label: 'Boîte à musique' },
+  // Ambiances réservées aux histoires (n'apparaissent pas dans les sons pour dormir)
+  mer: { label: 'Fond de la mer', story: true },
+  savane: { label: 'Soir dans la savane', story: true },
+  ferme: { label: 'Soir à la ferme', story: true },
+  montagne: { label: 'Alpage', story: true },
+  neige: { label: 'Neige', story: true },
   aucun: { label: 'Silence' },
 };
 
@@ -162,6 +194,18 @@ export const ICONS = {
 
 // Les histoires fournies sont dans stories.js.
 export { BUILTIN_STORIES, LEGACY_STORIES } from './stories.js';
+
+// Les coins du pays de Lunoo (pour ranger les histoires).
+export const WORLDS = {
+  bois: { short: 'Forêt', label: 'La forêt des Noisetiers', animal: 'ours' },
+  ferme: { short: 'Ferme', label: 'La Ferme des Tournesols', animal: 'vache' },
+  mer: { short: 'Mer', label: 'La Baie des Coquillages', animal: 'baleine' },
+  savane: { short: 'Savane', label: 'La Grande Savane', animal: 'lion' },
+  montagne: { short: 'Montagne', label: 'Les Montagnes Bleues', animal: 'marmotte' },
+  banquise: { short: 'Banquise', label: 'La Banquise', animal: 'pingouin' },
+  ciel: { short: 'Ciel', label: 'Le ciel de Lunoo', animal: 'hibou' },
+};
+export const WORLD_ORDER = ['bois', 'ferme', 'mer', 'savane', 'montagne', 'banquise', 'ciel'];
 
 export function storyText(t, child) {
   const a = ANIMALS.hibou;

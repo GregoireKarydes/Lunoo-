@@ -1141,3 +1141,12 @@ select.input { padding: 0 12px; }
 .tm-hold i { position: absolute; left: 0; bottom: 0; height: 4px; width: 60%; background: var(--moon); }
 .tm-voice { display: flex; align-items: center; gap: 4px; color: #F7C9BF; }
 .pnav-item.help { opacity: .85; }
+
+/* 1.21 : les coins du pays de Lunoo */
+.world-title { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 19px; margin: 18px 0 10px; }
+.world-ico { flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--navy2); display: inline-flex; align-items: center; justify-content: center; }
+.inv-world { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; color: var(--muted); margin-top: 8px; }
+.tab-ico { display: inline-flex; vertical-align: middle; margin: -6px 6px -6px -8px; }
+.pick .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
+.pick .tabs::-webkit-scrollbar { display: none; }
+.pick .tabs .tab { flex: none; white-space: nowrap; }

@@ -2,7 +2,7 @@
 // par-dessus l'écran de l'enfant ou l'espace parent. Les choix sont gardés pour la fois suivante :
 // dès la deuxième fois, un seul écran « Comme d'habitude ? » suffit.
 import { ctx, esc, go, save, launchNight, launchStories, fmtDur } from './ctx.js';
-import { ICONS, SOUNDS, storyLength } from './data.js';
+import { ICONS, SOUNDS, storyLength, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon } from './animal.js';
 import { playable, recordedStoryCount } from './narrator.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
@@ -26,7 +26,7 @@ export function openLaunch(type = 'soir') {
   type = ['sieste', 'free'].includes(type) ? type : 'soir';
   const saved = (ctx.s.launch && ctx.s.launch[type]) || {};
   const known = new Set(playable(ctx.s).map((x) => x.key));
-  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all' };
+  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', world: 'all' };
   if (W.mode === 'pick' && !W.ids.length) W.mode = 'child';
   if (isFree() && W.mode === 'none') W.mode = 'child';
   if (W.mode === 'random' && !W.count) W.count = 2;
@@ -133,6 +133,8 @@ function body() {
       items.forEach((x) => { voices[vOf(x)] = (voices[vOf(x)] || 0) + 1; });
       let list = items.filter((x) => W.voice === 'all' || vOf(x) === W.voice);
       if (W.len !== 'all') list = list.filter((x) => x.minutes && storyLength(x.minutes).id === W.len);
+      if (W.world !== 'all') list = list.filter((x) => x.world === W.world);
+      const worlds = WORLD_ORDER.filter((w) => items.some((x) => x.world === w));
       const total = W.ids.reduce((t, id) => t + ((items.find((x) => x.key === id) || {}).minutes || 0), 0);
       const chip = (w, v, label) => `<button type="button" class="chip ${W[w] === v ? 'sel' : ''}" aria-pressed="${W[w] === v}" data-w="f-${w}" data-v="${esc(v)}">${label}</button>`;
       return {
@@ -142,6 +144,9 @@ function body() {
             ${Object.keys(voices).length > 1 ? `<div class="wz-frow"><span class="label">Voix</span><div class="chips">
               ${chip('voice', 'all', `Toutes (${items.length})`)}
               ${Object.keys(voices).sort().map((v) => chip('voice', v, `${icon(ICONS.coeur, 14)}${esc(v)} (${voices[v]})`)).join('')}
+            </div></div>` : ''}
+            ${worlds.length > 1 ? `<div class="wz-frow"><span class="label">Où ?</span><div class="chips">
+              ${chip('world', 'all', 'Partout')}${worlds.map((w) => chip('world', w, WORLDS[w].short)).join('')}
             </div></div>` : ''}
             <div class="wz-frow"><span class="label">Durée</span><div class="chips">
               ${chip('len', 'all', 'Toutes')}${chip('len', 'courte', 'Courtes')}${chip('len', 'moyenne', 'Moyennes')}${chip('len', 'longue', 'Longues')}
@@ -160,7 +165,7 @@ function body() {
     }
     case 'sound': {
       const so = s.sound, playing = ambiencePlaying() && !ctx.night;
-      const keys = ['aucun', ...Object.keys(SOUNDS).filter((k) => k !== 'aucun')];
+      const keys = ['aucun', ...Object.keys(SOUNDS).filter((k) => k !== 'aucun' && !SOUNDS[k].story)];
       return {
         q: `Un son pour ${dodo()} ?`,
         sub: 'Il démarre après les histoires. Touchez un son, puis « Écouter » pour l’essayer.',
@@ -257,6 +262,7 @@ function onClick(e) {
     case 'pick-ok': persist(); return after('sound');
     case 'f-voice': W.voice = v; return draw();
     case 'f-len': W.len = v; return draw();
+    case 'f-world': W.world = v; return draw();
     case 'clear': W.ids = []; return draw();
     case 'ask-proche': close(); return go('p-voix', { invite: 1 });
     case 'listen':

@@ -8,7 +8,7 @@
 // Le fichier échangé est un .txt (accepté partout par le partage) qui contient du JSON.
 // Code lu aussi par Safari 12 : pas de ?. ni ??.
 import { ctx, esc, go, render, save } from './ctx.js';
-import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS } from './data.js';
+import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG } from './animal.js';
 import { audio } from './store.js';
 import { recKey, newVersion, sameVoice, removeVersion, library } from './narrator.js';
@@ -255,7 +255,7 @@ function inviteBlock() {
         <button type="button" class="wz-tile ${inv.mode === 'proche' ? 'sel' : ''}" data-act="inv-mode" data-v="proche">${icon(ICONS.famille, 34)}<strong>${who} choisit librement</strong><span>toutes les histoires, autant que l’envie le dit</span></button>
       </div>
       ${inv.mode === 'moi' ? `<div class="inv-list">
-        ${todo.length ? `<span class="label">Pas encore de voix</span>${todo.map(row).join('')}` : ''}
+        ${todo.length ? `<span class="label">Pas encore de voix</span>${WORLD_ORDER.filter((w) => todo.some((x) => x.world === w)).map((w) => `<span class="inv-world">${animalSVG(WORLDS[w].animal, { size: 24 })}${WORLDS[w].label}</span>${todo.filter((x) => x.world === w).map(row).join('')}`).join('')}` : ''}
         ${done.length ? `<span class="label">Déjà racontées (une autre voix, c’est bien aussi)</span>${done.map(row).join('')}` : ''}
       </div>` : ''}
       <div class="inv-foot"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>

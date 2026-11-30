@@ -165,6 +165,38 @@ function build(type, ac, ch) {
         });
       });
     }
+  } else if (type === 'mer') { // sous l'eau : un grondement doux, des bulles qui montent, parfois une baleine au loin
+    const g = ac.createGain();
+    loopSource(ac, ch, 'brown').connect(filter(ac, 'lowpass', 300)).connect(g).connect(out);
+    lfo(ac, ch, 0.07, 0.3, g.gain, 0.8);
+    every(ch, 700, 2600, () => {
+      const t = ac.currentTime, f0 = 300 + Math.random() * 500;
+      const o = ac.createOscillator(); const bg = ac.createGain();
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 2.2, t + 0.08);
+      bg.gain.setValueAtTime(0.03, t); bg.gain.exponentialRampToValueAtTime(0.0005, t + 0.1);
+      o.connect(bg); bg.connect(out); o.start(t); o.stop(t + 0.12);
+    });
+    every(ch, 14000, 26000, () => {
+      const t = ac.currentTime, o = ac.createOscillator(), bg = ac.createGain();
+      o.frequency.setValueAtTime(180, t); o.frequency.linearRampToValueAtTime(320, t + 1.4); o.frequency.linearRampToValueAtTime(140, t + 3);
+      bg.gain.setValueAtTime(0, t); bg.gain.linearRampToValueAtTime(0.03, t + 0.6); bg.gain.linearRampToValueAtTime(0, t + 3);
+      o.connect(filter(ac, 'lowpass', 600)).connect(bg).connect(out); o.start(t); o.stop(t + 3.1);
+    });
+  } else if (type === 'savane' || type === 'ferme' || type === 'montagne' || type === 'neige') {
+    // Soirs dehors : un souffle d'air, et ce qui fait la couleur de chaque endroit.
+    const lg = ac.createGain(); lg.gain.value = type === 'neige' ? 0.55 : 0.35;
+    const f = filter(ac, 'bandpass', type === 'neige' ? 700 : 450, 0.6);
+    loopSource(ac, ch, 'pink').connect(f).connect(lg).connect(out);
+    lfo(ac, ch, 0.05, 160, f.frequency, type === 'neige' ? 700 : 450);
+    if (type === 'savane') { // insectes chauds, oiseau du soir lointain
+      every(ch, 300, 900, () => { const t = ac.currentTime; for (let i = 0; i < 4; i++) blip(ac, out, 3600 + Math.random() * 300, t + i * 0.035, 0.03, 0.012); });
+      every(ch, 7000, 13000, () => { const t = ac.currentTime; [0, 0.3].forEach((dt) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(1400, t + dt); o.frequency.exponentialRampToValueAtTime(900, t + dt + 0.25); g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.025, t + dt + 0.03); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.28); o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.3); }); });
+    } else if (type === 'ferme') { // grillons et, de temps en temps, une cloche de vache au loin
+      every(ch, 1000, 2400, () => { const t = ac.currentTime, fr = 4300 + Math.random() * 400; for (let i = 0; i < 3; i++) blip(ac, out, fr, t + i * 0.06, 0.04, 0.02); });
+      every(ch, 6000, 12000, () => { const t = ac.currentTime; blip(ac, out, 620, t, 1.2, 0.02, 'triangle'); blip(ac, out, 940, t, 0.8, 0.01); });
+    } else if (type === 'montagne') { // cloches lointaines dans l'alpage
+      every(ch, 2500, 6000, () => { const t = ac.currentTime, f0 = 520 + Math.random() * 260; blip(ac, out, f0, t, 1.4, 0.018, 'triangle'); blip(ac, out, f0 * 1.51, t, 0.9, 0.008); });
+    }
   } else if (type === 'berceuse' || type === 'melodie') {
     // Musique pour dormir : notes douces façon célesta, sur une note grave tenue.
     const drone = ac.createOscillator(); const dg = ac.createGain();
@@ -453,6 +485,62 @@ export function storyFx(name, cap) {
         });
         noiseBurst(ac, out, t + dt, len, 0.05, 'bandpass', 1800, 1);
       });
+      return 1.9;
+    case 'baleine': { // un long chant qui monte et redescend
+      const o = ac.createOscillator(), g = ac.createGain(), lp = filter(ac, 'lowpass', 900);
+      o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.linearRampToValueAtTime(420, t + 1.1); o.frequency.linearRampToValueAtTime(260, t + 2.4);
+      const v = ac.createOscillator(), vg = ac.createGain(); v.frequency.value = 6; vg.gain.value = 8; v.connect(vg); vg.connect(o.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14, t + 0.4); g.gain.linearRampToValueAtTime(0, t + 2.5);
+      o.connect(lp).connect(g).connect(out); o.start(t); v.start(t); o.stop(t + 2.6); v.stop(t + 2.6);
+      return 2.4;
+    }
+    case 'mouette':
+      [0, 0.35, 0.62].forEach((dt) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.setValueAtTime(1500, t + dt); o.frequency.exponentialRampToValueAtTime(950, t + dt + 0.22);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.05, t + dt + 0.03); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.25);
+        o.connect(filter(ac, 'bandpass', 1200, 2)).connect(g).connect(out); o.type = 'sawtooth'; o.start(t + dt); o.stop(t + dt + 0.3);
+      });
+      return 1.1;
+    case 'clapotis': // l'eau contre la coque ou les rochers
+      for (let i = 0; i < 5; i++) noiseBurst(ac, out, t + i * 0.32 + Math.random() * 0.1, 0.25, 0.18, 'bandpass', 700 + Math.random() * 500, 1.5, 'pink');
+      return 1.8;
+    case 'meuh': { // un meuh tout doux, au loin
+      const o = ac.createOscillator(), g = ac.createGain(), lp = filter(ac, 'lowpass', 700);
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(175, t + 0.4); o.frequency.linearRampToValueAtTime(120, t + 1.3);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.25); g.gain.linearRampToValueAtTime(0, t + 1.4);
+      o.connect(lp).connect(g).connect(out); o.start(t); o.stop(t + 1.5);
+      return 1.6;
+    }
+    case 'cloches': // cloches des vaches ou des chèvres
+      for (let i = 0; i < 5; i++) { const tt = t + i * 0.28 + Math.random() * 0.12, f0 = 560 + Math.random() * 220; blip(ac, out, f0, tt, 0.9, 0.05, 'triangle'); blip(ac, out, f0 * 1.51, tt, 0.6, 0.02); }
+      return 1.9;
+    case 'tambour': // tambour doux, comme un cœur qui bat lentement
+      [0, 0.45, 0.68, 1.3, 1.75, 1.98].forEach((dt, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.setValueAtTime(i % 3 === 0 ? 120 : 180, t + dt); o.frequency.exponentialRampToValueAtTime(70, t + dt + 0.25);
+        g.gain.setValueAtTime(0.25, t + dt); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.3);
+        o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.32);
+      });
+      return 2.4;
+    case 'elephant': { // un petit barrissement, joyeux et pas trop fort
+      const o = ac.createOscillator(), g = ac.createGain(), bp = filter(ac, 'bandpass', 900, 1.2);
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(380, t); o.frequency.linearRampToValueAtTime(620, t + 0.25); o.frequency.linearRampToValueAtTime(540, t + 0.7);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 0.06); g.gain.linearRampToValueAtTime(0, t + 0.8);
+      o.connect(bp).connect(g).connect(out); o.start(t); o.stop(t + 0.85);
+      return 1.1;
+    }
+    case 'sifflet': // le sifflement de la marmotte (de loin)
+      [0, 0.5].forEach((dt) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(2300, t + dt); o.frequency.linearRampToValueAtTime(2700, t + dt + 0.15); g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.04, t + dt + 0.02); g.gain.linearRampToValueAtTime(0, t + dt + 0.25); o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + 0.3); });
+      return 1.0;
+    case 'sabots': // clip-clop
+      for (let i = 0; i < 6; i++) { const tt = t + i * 0.28 + (i % 2) * 0.05; blip(ac, out, i % 2 ? 900 : 760, tt, 0.06, 0.08, 'square'); noiseBurst(ac, out, tt, 0.04, 0.08, 'bandpass', 2000, 2); }
+      return 1.9;
+    case 'poussins': // cui-cui de poussins
+      for (let i = 0; i < 6; i++) { const tt = t + i * 0.16 + Math.random() * 0.08, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(3000, tt); o.frequency.exponentialRampToValueAtTime(3800, tt + 0.06); g.gain.setValueAtTime(0.03, tt); g.gain.exponentialRampToValueAtTime(0.0005, tt + 0.08); o.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.1); }
+      return 1.2;
+    case 'neige': // pas dans la neige : crrr, crrr
+      for (let i = 0; i < 4; i++) noiseBurst(ac, out, t + i * 0.45, 0.22, 0.2, 'highpass', 2500, 0);
       return 1.9;
     case 'grillons':
       for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) blip(ac, out, 4300, t + k * 0.5 + i * 0.06, 0.04, 0.04);
