@@ -3,9 +3,9 @@ import { ctx, esc, go, save } from './ctx.js';
 import { BUILTIN_STORIES, storyPage, ICONS } from './data.js';
 import { icon } from './animal.js';
 import { audio } from './store.js';
-import { recKey } from './narrator.js';
+import { recKey, newVersion, sameVoice, removeVersion } from './narrator.js';
 import { audioContext } from './sound.js';
-import { toast, ask } from './ui.js';
+import { toast, ask, confirmBox } from './ui.js';
 import { isApple, remoteStudioDone } from './voix.js';
 
 let st = null; // { story, page, takes: Blob[], voice, stream, rec, chunks, analyser, raf, recording, startAt, audioEl }
@@ -19,9 +19,12 @@ function pickMime() {
 
 ctx.screens['p-studio'] = {
   render(p) {
-    const story = BUILTIN_STORIES.find((s) => s.id === p.id);
+    let story = BUILTIN_STORIES.find((s) => s.id === p.id);
+    // Avec un lien d'invitation limité à certaines histoires, le proche ne peut enregistrer que celles-là.
+    const only = ctx.remote && (ctx.remote.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
+    if (story && only && only.length && only.indexOf(story.id) < 0) story = null;
     if (!story) return '<div class="screen"></div>';
-    if (!st || st.story.id !== story.id) st = { story, page: 0, takes: [], voice: ctx.remote ? ctx.remote.voice : ((ctx.s.recordings[story.id] || {}).voice || '') };
+    if (!st || st.story.id !== story.id) st = { story, page: 0, takes: [], voice: ctx.remote ? ctx.remote.voice : '' };
     const pages = story.pages, i = st.page, child = ctx.s.child;
     const hl = (t) => esc(storyPage(t, child))
       .replace(new RegExp(esc(child.name), 'g'), `<mark class="m-name">${esc(child.name)}</mark>`);
@@ -163,11 +166,15 @@ ctx.actions['studio-save'] = async () => {
     remoteStudioDone(story, takes);
     return;
   }
-  const id = st.story.id;
-  for (let k = 0; k < st.takes.length; k++) if (st.takes[k]) await audio.set(recKey(id, k), st.takes[k]);
-  ctx.s.recordings[id] = { voice: st.voice || 'Famille', pages: st.story.pages.length, date: new Date().toISOString() };
+  const id = st.story.id, voice = st.voice || 'Famille';
+  // Une même histoire peut avoir plusieurs voix ; la même personne remplace son enregistrement précédent.
+  const old = sameVoice(ctx.s, id, voice);
+  if (old && !(await confirmBox(`${voice} a déjà enregistré cette histoire. Remplacer l’ancien enregistrement ?`, 'Remplacer'))) return;
+  const v = newVersion(ctx.s, id, { voice, pages: st.story.pages.length, from: 'tablette' });
+  for (let k = 0; k < st.takes.length; k++) if (st.takes[k]) await audio.set(recKey(id, k, v.id), st.takes[k]);
+  if (old) await removeVersion(ctx.s, id, old.id);
   await save();
-  toast('Histoire enregistrée !');
+  toast(`C’est enregistré : l’histoire est racontée par ${voice} !`);
   closeStudio();
 };
 function stopStudio() {

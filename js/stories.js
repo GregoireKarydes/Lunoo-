@@ -12,7 +12,8 @@
 //   par la même phrase rituelle : « Tout là-haut, la lune veille. Bonne nuit, {P}. » ;
 // - une page = ce qu'un proche lit d'une traite dans le studio voix.
 //
-// {P} = prénom de l'enfant. amb = ambiance sonore sous la voix. fx = bruitage joué au début d'une page
+// {P} = prénom de l'enfant. amb = ambiance sonore sous la voix ; ambs = changement de décor sonore à une page
+// (index de page -> ambiance, en fondu). fx = bruitage joué au début d'une page
 // (index de page -> nom du bruitage, voir sound.js).
 
 export const BUILTIN_STORIES = [
@@ -38,6 +39,7 @@ export const BUILTIN_STORIES = [
     title: 'Pompon cherche son doudou',
     animal: 'lapin',
     bg: '#D6EEF7',
+    ambs: { 3: 'foret', 4: 'boite' },
     fx: { 1: 'toc', 3: 'pas' },
     pages: [
       "Au pays de Lunoo, dans un terrier tout rond sous un grand chêne, vit un petit lapin qui s'appelle Pompon. Ce soir, Pompon a mis son pyjama à carreaux, il s'est brossé les dents, il a bu son verre d'eau. Mais il manque quelque chose. Quelque chose de très important. « Mon doudou ! Où est mon doudou ? »",
@@ -53,6 +55,7 @@ export const BUILTIN_STORIES = [
     title: 'Plouf et la bulle magique',
     animal: 'canard',
     bg: '#D6EEF7',
+    ambs: { 2: 'vent' },
     fx: { 0: 'bulles', 1: 'harpe', 3: 'bulles' },
     pages: [
       "Au pays de Lunoo, au bord de l'étang, vit un petit canard jaune qui s'appelle Plouf. Plouf adore l'heure du bain. Ce soir, il nage en rond dans sa baignoire, et il souffle dans l'eau : blou, blou, blou. Des bulles montent de partout. Des petites, des moyennes, et des toutes rondes.",
@@ -85,6 +88,7 @@ export const BUILTIN_STORIES = [
     title: 'La cabane de Caramel',
     animal: 'ours',
     bg: '#D7EFE3',
+    ambs: { 8: 'foret' },
     fx: { 2: 'toc', 3: 'toc', 4: 'toc', 7: 'goutte' },
     pages: [
       "Au pays de Lunoo, au fond de la forêt des Noisetiers, vit un ourson couleur de miel qui s'appelle Caramel. Aujourd'hui, Caramel a construit une cabane. Une vraie cabane, avec des branches pour les murs, de grandes feuilles pour le toit, et un tapis de mousse si doux qu'on dirait un nuage posé par terre.",
@@ -123,6 +127,7 @@ export const BUILTIN_STORIES = [
     title: 'Rico, le coq qui voulait voir les étoiles',
     animal: 'coq',
     bg: '#2E3270',
+    ambs: { 4: 'nuit' },
     fx: { 0: 'oiseau', 4: 'etoile', 5: 'etoile', 6: 'hibou' },
     pages: [
       "Au pays de Lunoo, dans la ferme au bout du chemin, vit un coq qui s'appelle Rico. Chaque matin, c'est lui qui réveille tout le monde : cocorico ! Mais chaque soir, Rico s'endort bien avant les autres, sur son perchoir, la tête sous l'aile. Et à cause de ça, Rico n'a jamais vu les étoiles. Jamais.",
@@ -142,6 +147,7 @@ export const BUILTIN_STORIES = [
     title: 'Nuage compte les nuages',
     animal: 'mouton',
     bg: '#E8F2FB',
+    ambs: { 3: 'vagues', 6: 'vent' },
     fx: { 3: 'vent', 4: 'harpe', 8: 'vent' },
     pages: [
       "Au pays de Lunoo, en haut d'une prairie toute verte, vit un mouton tout blanc et tout bouclé qui s'appelle Nuage. Tu connais les enfants qui comptent les moutons pour s'endormir ? Eh bien, Nuage, lui, fait le contraire. Pour s'endormir, il compte les nuages.",
@@ -201,6 +207,7 @@ export const BUILTIN_STORIES = [
     title: 'Le train de nuit des animaux',
     animal: 'mouton',
     bg: '#2E3270',
+    ambs: { 5: 'foret', 8: 'ruisseau', 9: 'nuit' },
     fx: { 0: 'train', 2: 'goutte', 5: 'hibou', 9: 'harpe', 13: 'train' },
     pages: [
       "Au pays de Lunoo, il existe un petit train qui ne roule que la nuit. On l'appelle le train de nuit des animaux. Ce soir, alors que tu es dans ton lit, {P}, tu entends un sifflet très doux, au bout du jardin : tuuut… tuuut… Tu regardes par la fenêtre. Le petit train est là, toutes ses fenêtres allumées en jaune, comme des lanternes.",
@@ -250,6 +257,7 @@ export const BUILTIN_STORIES = [
     title: 'Capitaine Plouf et le bateau des rêves',
     animal: 'canard',
     bg: '#1F2250',
+    ambs: { 10: 'ruisseau', 13: 'vagues' },
     fx: { 0: 'vague', 3: 'vague', 4: 'plouf', 6: 'bulles', 8: 'cloche', 10: 'harpe' },
     pages: [
       "Au pays de Lunoo, quand le soleil se couche sur la mer, un petit bateau en bois quitte le port. Sa voile est bleue comme la nuit, brodée d'étoiles dorées. Au gouvernail, il y a un capitaine pas plus haut qu'une botte : c'est Plouf, le petit canard, avec une casquette de marin bien trop grande pour lui.",
@@ -274,6 +282,7 @@ export const BUILTIN_STORIES = [
     title: 'La forêt qui chuchote',
     animal: 'hibou',
     bg: '#24364A',
+    ambs: { 3: 'ruisseau', 7: 'nuit' },
     fx: { 1: 'pas', 2: 'vent', 3: 'plouf', 5: 'grillons', 9: 'hibou' },
     pages: [
       "Au pays de Lunoo, il y a une forêt très ancienne, avec des arbres si grands qu'ils touchent presque les étoiles. Le jour, on y entend les oiseaux chanter et les écureuils courir. Mais la nuit, la forêt fait autre chose. La nuit, la forêt chuchote. Et ce soir, {P}, Hulotte t'emmène l'écouter.",
@@ -298,6 +307,7 @@ export const BUILTIN_STORIES = [
     title: "Noisette et l'étoile tombée du ciel",
     animal: 'renard',
     bg: '#3B2547',
+    ambs: { 4: 'foret', 5: 'ruisseau', 6: 'foret', 8: 'vent' },
     fx: { 1: 'etoile', 2: 'toc', 5: 'plouf', 7: 'cloche', 9: 'hibou', 11: 'etoile' },
     pages: [
       "Au pays de Lunoo, au pied de la grande colline, vit un renard roux qui s'appelle Noisette. Noisette a le museau pointu, une queue en panache toute douce, et il aime se promener le soir, quand tout devient calme. Ce soir, en passant près du ruisseau, il voit quelque chose qui brille dans l'herbe. Quelque chose de tout petit et de tout doré.",
@@ -322,6 +332,7 @@ export const BUILTIN_STORIES = [
     title: 'Le grand voyage de {P}',
     animal: 'hibou',
     bg: '#2A2F6B',
+    ambs: { 2: 'nuit', 4: 'ruisseau', 6: 'nuit', 8: 'vent', 11: 'nuit' },
     fx: { 1: 'vent', 2: 'harpe', 4: 'grenouille', 6: 'oiseau', 7: 'etoile', 8: 'vent', 11: 'hibou' },
     pages: [
       "Au pays de Lunoo, quand la nuit tombe, il y a quelqu'un qui fait le tour de tout le pays pour vérifier que tout le monde est bien couché. C'est Hulotte, le hibou. Et ce soir, pour la première fois, il a demandé à quelqu'un de l'accompagner. Et il a choisi de t'emmener, toi, {P}.",

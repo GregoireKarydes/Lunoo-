@@ -72,6 +72,8 @@ js/parent.js      espace parent
 js/studio.js      studio voix
 js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import, boîte aux lettres)
 js/boite.js       boîte aux lettres : chiffrement AES-GCM et dialogue avec le relais
+js/track.js       lecteur d'écoute (temps, ±15 s, barre) pour les histoires reçues et la bibliothèque
+js/tour.js        tutoriel (fin du premier lancement, puis espace parent › Tutoriel)
 js/legacy.js      compatibilité iOS 12 (script classique ES5)
 js/vendor/        qrcode.js (Kazuhiko Arase, MIT)
 relay/            Cloudflare Worker de la boîte aux lettres (voir relay/README.md)
@@ -114,3 +116,13 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Générique, bruitages et fin musicale** générés par la tablette (hibou, vagues, clochette, train…), désactivables (Histoires › Générique et bruitages).
 - **Voix des proches mises en avant** : en premier dans le choix de l'enfant, cœur et prénom du proche, « racontée par Mamie » annoncé avant l'histoire, encart d'invitation dans l'espace parent.
 - Les voix enregistrées sur les anciens textes restent jouables (« ancienne version »).
+
+## Version 1.20
+
+- **Uniquement des voix de proches** : plus de voix de synthèse. Une histoire n'apparaît pour l'enfant que si un proche l'a enregistrée, et une même histoire peut avoir **plusieurs voix** (Mamie, Papa…). Les anciennes voix sont migrées automatiquement.
+- **Bibliothèque** : vue « par histoire » (sur l'écran de l'enfant, puis « à faire enregistrer » en gris) et vue « par voix » (ce que chaque proche a raconté, renommer, lui demander une autre histoire). Les playlists disparaissent.
+- **Demander à un proche** en 3 étapes : qui, quelle histoire (« je choisis » : le proche ne peut enregistrer que celle-là ; ou « choisit librement »), envoi du lien ou QR code. Le lien ouvre directement l'histoire, nom déjà rempli.
+- **Histoires reçues** : lecteur complet (lecture/pause, ±15 s, barre de temps) et « L'offrir » à tout moment, même pendant l'écoute.
+- **Lancer** : l'enfant choisit (1 à 5 histoires, ou sans limite), je choisis, au hasard (histoires et voix variées) ou pas d'histoire ; derniers réglages par défaut ; avertissement s'il n'y a pas assez d'histoires enregistrées. Pendant le moment « Histoire » de la journée : bouton à maintenir « Lancer les histoires ».
+- **Immersion** : générique, bruitages et ambiance toujours présents ; l'ambiance change de décor au fil de l'histoire.
+- **Tutoriel** en 8 étapes illustrées, à la fin du premier lancement et dans le menu parent.

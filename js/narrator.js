@@ -1,64 +1,164 @@
-// Lecture d'une histoire : voix enregistrée, fichier importé, ou voix de la tablette.
+// Histoires et voix : une histoire n'est jouable que si un proche l'a enregistrée.
+// Une même histoire peut avoir plusieurs voix (Mamie, Papa…) : chacune est une « version ».
+// Aucune voix de synthèse : sans enregistrement, l'histoire n'apparaît pas pour l'enfant.
 import { audio } from './store.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
-import { startBed, stopBed, chime, jingle, outro, storyFx } from './sound.js';
+import { startBed, stopBed, jingle, outro, storyFx } from './sound.js';
 
-export const recKey = (storyId, page) => `rec:${storyId}:${page}`;
+// Clé d'une page enregistrée. La version 'v0' garde l'ancien format (voix enregistrées avant les versions).
+export const recKey = (storyId, page, verId = 'v0') => (verId === 'v0' ? `rec:${storyId}:${page}` : `rec:${storyId}:${verId}:${page}`);
 export const impKey = (storyId) => `imp:${storyId}`;
+export const itemKey = (storyId, verId) => `${storyId}~${verId}`;
 
-export function allStories(settings) {
-  const child = settings.child;
-  const builtin = BUILTIN_STORIES.map((s) => ({
-    id: s.id,
-    title: storyPage(s.title, child),
-    animal: s.animal === 'self' ? 'hibou' : s.animal,
-    amb: s.amb || null,
-    minutes: storyMinutes(s.pages),
-    bg: s.bg,
-    pages: s.pages,
-    kind: 'builtin',
-    voice: settings.recordings[s.id] ? settings.recordings[s.id].voice : 'Lunoo',
-    recorded: !!settings.recordings[s.id],
-    fx: s.fx || null,
-  }));
-  // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
-  const legacy = Object.keys(settings.recordings || {}).filter((id) => LEGACY_STORIES[id] && !BUILTIN_STORIES.some((b) => b.id === id)).map((id) => {
-    const L = LEGACY_STORIES[id], rec = settings.recordings[id];
-    return { id, title: L.title, animal: L.animal, amb: L.amb, bg: L.bg, minutes: null, pages: Array(rec.pages || 1).fill(''), kind: 'legacy', voice: rec.voice || 'Famille', recorded: true, fx: null };
-  });
-  const custom = settings.customStories.map((s) => ({ ...s, kind: s.kind || 'import', recorded: true, bg: s.bg || '#ECE7DD', minutes: s.minutes || null }));
-  return [...builtin, ...legacy, ...custom];
-}
+// ---------- Versions (voix) ----------
 
-/** Retire des playlists et des derniers choix les histoires qui n'existent plus. Renvoie true si quelque chose a changé. */
-export function cleanStoryRefs(settings) {
-  const known = new Set(allStories(settings).map((x) => x.id));
+/** Anciennes données { storyId: { voice, pages } } -> { storyId: [ { id: 'v0', voice, pages } ] }. */
+export function migrateVoices(s) {
   let changed = false;
-  const keep = (ids) => { const out = (ids || []).filter((id) => known.has(id)); if (out.length !== (ids || []).length) changed = true; return out; };
-  (settings.playlists || []).forEach((pl) => { pl.storyIds = keep(pl.storyIds); });
-  ['soir', 'sieste'].forEach((k) => { if (settings.launch && settings.launch[k]) settings.launch[k].ids = keep(settings.launch[k].ids); });
+  if (!s.voices) { s.voices = {}; changed = true; }
+  const old = s.recordings || {};
+  Object.keys(old).forEach((id) => {
+    const r = old[id];
+    if (r && !Array.isArray(r) && !s.voices[id]) { s.voices[id] = [{ id: 'v0', voice: r.voice || 'Famille', pages: r.pages || 0, date: r.date || '', from: r.from || '' }]; changed = true; }
+  });
+  if (Object.keys(old).length) { s.recordings = {}; changed = true; }
+  if (s.playlists) { delete s.playlists; changed = true; }
   return changed;
 }
 
-function frenchVoice() {
-  if (!('speechSynthesis' in window)) return null;
-  const voices = speechSynthesis.getVoices();
-  return voices.find((v) => v.lang === 'fr-FR' && v.localService) || voices.find((v) => v.lang && v.lang.startsWith('fr')) || null;
+export const versionsOf = (s, storyId) => (s.voices && s.voices[storyId]) || [];
+
+/** Ajoute une version (les pages audio doivent être écrites ensuite avec recKey(storyId, k, id)). */
+export function newVersion(s, storyId, data) {
+  const v = { id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), voice: String(data.voice || 'Famille').trim(), pages: data.pages, date: data.date || new Date().toISOString(), from: data.from || '' };
+  s.voices = s.voices || {};
+  s.voices[storyId] = versionsOf(s, storyId).concat([v]);
+  return v;
+}
+/** Version de la même personne déjà présente (pour proposer de la remplacer). */
+export const sameVoice = (s, storyId, voice) => versionsOf(s, storyId).find((v) => v.voice.toLowerCase() === String(voice || '').trim().toLowerCase());
+
+export async function removeVersion(s, storyId, verId) {
+  const v = versionsOf(s, storyId).find((x) => x.id === verId);
+  if (!v) return;
+  for (let k = 0; k < (v.pages || 0); k++) await audio.del(recKey(storyId, k, verId));
+  s.voices[storyId] = versionsOf(s, storyId).filter((x) => x.id !== verId);
+  if (!s.voices[storyId].length) delete s.voices[storyId];
+}
+
+// ---------- Bibliothèque ----------
+
+/** Toutes les histoires (avec ou sans voix), pour l'espace parent. */
+export function library(s) {
+  const child = s.child;
+  const out = BUILTIN_STORIES.map((st) => ({
+    id: st.id, kind: 'builtin', title: storyPage(st.title, child), animal: st.animal, bg: st.bg, amb: st.amb || null,
+    ambs: st.ambs || null, fx: st.fx || null, pages: st.pages, minutes: storyMinutes(st.pages), versions: versionsOf(s, st.id),
+  }));
+  // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
+  Object.keys(s.voices || {}).forEach((id) => {
+    const L = LEGACY_STORIES[id];
+    if (!L || BUILTIN_STORIES.some((b) => b.id === id)) return;
+    const vs = versionsOf(s, id);
+    out.push({ id, kind: 'legacy', title: L.title, animal: L.animal, bg: L.bg, amb: L.amb, ambs: null, fx: null, pages: Array((vs[0] && vs[0].pages) || 1).fill(''), minutes: null, versions: vs });
+  });
+  return out;
+}
+
+/** Ce que l'enfant peut écouter : une entrée par voix (une histoire racontée par Mamie, la même par Papa…). */
+export function playable(s) {
+  const items = [];
+  library(s).forEach((st) => st.versions.forEach((v) => items.push({
+    key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, title: st.title, animal: st.animal, bg: st.bg,
+    amb: st.amb, ambs: st.ambs, fx: st.fx, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
+  })));
+  (s.customStories || []).forEach((c) => items.push({ key: c.id, storyId: c.id, verId: null, kind: 'import', title: c.title, animal: c.animal || 'hibou', bg: c.bg || '#ECE7DD', amb: null, ambs: null, fx: null, minutes: c.minutes || null, pageCount: 1, voice: c.voice || 'Famille' }));
+  return items;
+}
+export const findItem = (s, key) => playable(s).find((x) => x.key === key) || null;
+/** Nombre d'histoires différentes qui ont au moins une voix. */
+export const recordedStoryCount = (s) => new Set(playable(s).map((x) => x.storyId)).size;
+
+/** Tirage au hasard : n entrées, en variant les histoires puis les voix. */
+export function randomItems(s, n) {
+  const all = playable(s);
+  if (!all.length) return [];
+  const byStory = {};
+  all.forEach((x) => { (byStory[x.storyId] = byStory[x.storyId] || []).push(x); });
+  const nStories = Object.keys(byStory).length;
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  const out = [];
+  let pool = [];
+  let guard = 0;
+  while (out.length < n && guard++ < 500) {
+    if (!pool.length) pool = shuffle(Object.keys(byStory));
+    const sid = pool.shift();
+    // Jamais deux fois la même histoire d'affilée (s'il y a le choix).
+    if (out.length && out[out.length - 1].storyId === sid && nStories > 1) { pool.push(sid); continue; }
+    const vs = byStory[sid];
+    out.push(vs[Math.floor(Math.random() * vs.length)]);
+  }
+  return out.map((x) => x.key);
+}
+
+/** Migre les voix et retire des derniers choix les histoires qui n'existent plus. Renvoie true si quelque chose a changé. */
+export function cleanStoryRefs(s) {
+  let changed = migrateVoices(s);
+  const known = new Set(playable(s).map((x) => x.key));
+  ['soir', 'sieste'].forEach((k) => {
+    const l = s.launch && s.launch[k];
+    if (l && l.ids) { const ids = l.ids.filter((id) => known.has(id)); if (ids.length !== l.ids.length) { l.ids = ids; changed = true; } }
+  });
+  return changed;
+}
+
+// ---------- Lecture ----------
+
+/** Lit une suite de fichiers audio (écoute d'une histoire reçue ou enregistrée, dans l'espace parent). */
+export function playBlobs(blobs, cb = {}) {
+  let i = 0, a = null, url = null, stopped = false, paused = false;
+  const next = () => {
+    if (stopped) return;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    if (i >= blobs.length) { if (cb.onEnd) cb.onEnd(); return; }
+    url = URL.createObjectURL(blobs[i]);
+    a = new Audio(url);
+    a.ontimeupdate = () => { if (cb.onProgress && a.duration) cb.onProgress((i + a.currentTime / a.duration) / blobs.length, i + 1, blobs.length); };
+    a.onended = () => { i += 1; setTimeout(next, 600); };
+    a.onerror = () => { i += 1; next(); };
+    if (cb.onProgress) cb.onProgress(i / blobs.length, i + 1, blobs.length);
+    a.play().catch(() => { i += 1; next(); });
+  };
+  next();
+  return {
+    get paused() { return paused; },
+    pause() { paused = true; if (a) a.pause(); },
+    resume() { paused = false; if (a) a.play().catch(() => {}); },
+    stop() { stopped = true; if (a) a.pause(); if (url) URL.revokeObjectURL(url); },
+  };
+}
+
+/** Les pages audio d'une version enregistrée. */
+export async function versionBlobs(storyId, ver) {
+  const out = [];
+  for (let k = 0; k < (ver.pages || 0); k++) { const b = await audio.get(recKey(storyId, k, ver.id)); if (b) out.push(b); }
+  return out;
 }
 
 /**
- * Joue une histoire. Renvoie un contrôleur { pause, resume, stop, paused }.
- * cb: { onProgress(fraction, page, total), onEnd() }
+ * Joue une histoire (une entrée de playable()). Renvoie un contrôleur { pause, resume, stop, paused }.
+ * cb: { onProgress(fraction, page, total), onTime(fractionDeLaPage), onEnd() }
  */
-export async function playStory(story, settings, cb = {}) {
+export async function playStory(item, settings, cb = {}) {
   let stopped = false, paused = false, current = null, url = null;
   const ctl = {
     get paused() { return paused; },
-    pause() { paused = true; if (current && current.pause) current.pause(); else if ('speechSynthesis' in window) speechSynthesis.pause(); },
-    resume() { paused = false; if (current && current.play) current.play(); else if ('speechSynthesis' in window) speechSynthesis.resume(); },
-    stop() { stopped = true; stopBed(2); if (current && current.pause) current.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); if (url) URL.revokeObjectURL(url); },
+    pause() { paused = true; if (current) current.pause(); },
+    resume() { paused = false; if (current) current.play().catch(() => {}); },
+    stop() { stopped = true; stopBed(2); if (current) current.pause(); if (url) URL.revokeObjectURL(url); },
   };
-
+  const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
   const playBlob = (blob) => new Promise((resolve) => {
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(blob);
@@ -69,56 +169,34 @@ export async function playStory(story, settings, cb = {}) {
     a.play().catch(resolve);
   });
 
-  const speak = (text) => new Promise((resolve) => {
-    if (!('speechSynthesis' in window)) return setTimeout(resolve, 4000);
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'fr-FR'; u.rate = 0.82; u.pitch = 1.05;
-    const v = frenchVoice(); if (v) u.voice = v;
-    u.onend = resolve; u.onerror = resolve;
-    current = null;
-    speechSynthesis.speak(u);
-  });
-
   const cap = settings.sound.cap;
-  // Générique, bruitages et fin musicale (réglage « Générique et bruitages »), sauf pour les fichiers importés.
-  const dressed = story.kind !== 'import' && settings.stories.fx !== false;
-  const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
-
-  // Ambiance très douce sous la voix (pluie, vagues, grillons…), sauf pour les fichiers importés.
-  if (story.amb && story.kind !== 'import' && settings.stories.ambience !== false) {
-    try { startBed(story.amb, settings.sound.cap); } catch (e) { /* son indisponible */ }
-  }
+  // Générique, bruitages et ambiance font partie de l'histoire : toujours là (sauf pour un son importé).
+  const dressed = item.kind !== 'import';
+  const withBed = dressed;
+  if (withBed && item.amb) { try { startBed(item.amb, cap); } catch (e) { /* son indisponible */ } }
 
   (async () => {
-    // Annonce du titre, pour que l'enfant comprenne qu'une nouvelle histoire commence.
-    if (cb.intro) {
-      let d = 0.9;
-      try { if (dressed) d = jingle(cap) - 1.2; else chime(); } catch (e) { /* pas de son */ }
-      await wait(d);
-      if (!stopped) await speak(cb.intro);
-      if (!stopped) await new Promise((r) => setTimeout(r, 1000));
-    }
+    // Générique Lunoo : l'enfant reconnaît qu'une histoire commence.
+    if (dressed) { let d = 0; try { d = jingle(cap); } catch (e) { d = 0; } await wait(Math.max(0, d - 1)); }
     if (stopped) return;
-    if (story.kind === 'import') {
-      const blob = await audio.get(impKey(story.id));
+    if (item.kind === 'import') {
+      const blob = await audio.get(impKey(item.storyId));
       if (blob && !stopped) { cb.onProgress && cb.onProgress(0, 1, 1); await playBlob(blob); }
     } else {
-      const total = story.pages.length;
+      const total = item.pageCount;
       for (let i = 0; i < total && !stopped; i++) {
         cb.onProgress && cb.onProgress(i / total, i + 1, total);
-        const blob = story.recorded ? await audio.get(recKey(story.id, i)) : null;
-        if (stopped) break;
+        // Changement de décor sonore au fil de l'histoire (la forêt, puis le lac…).
+        if (withBed && item.ambs && item.ambs[i]) { try { startBed(item.ambs[i], cap); } catch (e) { /* rien */ } }
         // Bruitage au début de la page, puis la voix démarre pendant qu'il s'éteint.
-        const fxName = dressed && story.fx && story.fx[i];
-        if (fxName) {
-          let d = 0;
-          try { d = storyFx(fxName, cap); } catch (e) { d = 0; }
-          if (d) await wait(d * 0.7);
-          if (stopped) break;
-        }
+        const fxName = dressed && item.fx && item.fx[i];
+        if (fxName) { let d = 0; try { d = storyFx(fxName, cap); } catch (e) { d = 0; } if (d) await wait(d * 0.7); }
+        if (stopped) break;
+        const blob = await audio.get(recKey(item.storyId, i, item.verId));
+        if (stopped) break;
         if (blob) await playBlob(blob);
-        else await speak(storyPage(story.pages[i], settings.child));
-        if (!stopped) await new Promise((r) => setTimeout(r, 1200));
+        while (paused && !stopped) await wait(0.3);
+        if (!stopped) await wait(1.1);
       }
     }
     if (!stopped && dressed) {

@@ -1,6 +1,6 @@
 // Service worker : garde Lunoo disponible hors ligne.
 // Changez VERSION à chaque mise en ligne pour que les tablettes récupèrent la nouvelle version.
-const VERSION = 'lunoo-v1.19.0';
+const VERSION = 'lunoo-v1.20.0';
 const FILES = [
   './',
   'index.html',
@@ -28,6 +28,8 @@ const FILES = [
   'js/legacy.js',
   'js/voix.js',
   'js/boite.js',
+  'js/track.js',
+  'js/tour.js',
   'js/vendor/qrcode.js',
   'assets/awake.mp4',
   'fonts/fredoka-latin-500-normal.woff2',

@@ -14,6 +14,7 @@ import { openParent } from './parent.js';
 import './studio.js';
 import './reorder.js';
 import './voix.js';
+import './tour.js';
 import { remoteFromHash } from './voix.js';
 import { defaultSettings } from './store.js';
 

@@ -265,7 +265,7 @@ let bed = null;
 let bedMuted = false; // coupée par un parent : reste coupée pour les histoires suivantes de la soirée
 export function setBedMuted(v) { bedMuted = !!v; }
 export function startBed(type, cap = 40) {
-  stopBed(0);
+  stopBed(bed ? 2.5 : 0); // en cours d'histoire : fondu enchaîné vers le nouveau décor
   if (!type || bedMuted) return;
   const ac = audioContext();
   bed = channel(ac, Math.min(cap, 40) / 100 * 0.35);

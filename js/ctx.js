@@ -2,6 +2,7 @@
 import { kv, saveSettings } from './store.js';
 import { startAmbience, stopAmbience, setBedMuted } from './sound.js';
 import { MOMENTS } from './data.js';
+import { playable, randomItems } from './narrator.js';
 
 export const ctx = {
   s: null,            // réglages (persistés)
@@ -114,10 +115,26 @@ export function startRitual(type) {
 }
 
 /**
- * Lancé par un parent : histoires choisies (ou choisies par l'enfant), puis la nuit ou la sieste.
- * ids : histoires dans l'ordre ; childPicks : l'enfant choisit sur la tablette ; aucun des deux : nuit tout de suite.
+ * Les histoires d'un lancement, selon le plan { mode, ids, count } :
+ * child = l'enfant choisit (count histoires, 0 = sans limite) ; pick = histoires choisies par le parent ;
+ * random = count histoires au hasard (histoires et voix variées) ; none = pas d'histoire.
+ * kind : 'soir' | 'sieste' (puis la nuit) ou 'free' (histoires seules, puis retour à l'accueil).
  */
-export async function launchNight(type, ids = [], childPicks = false) {
+function startStories(kind, plan) {
+  const items = playable(ctx.s);
+  const done = () => (kind === 'free' ? go('home') : enterNight(kind));
+  if (!plan || plan.mode === 'none' || !items.length) return done();
+  let ids = [];
+  if (plan.mode === 'child') return go('pick', { max: plan.count || 0, free: kind === 'free' });
+  if (plan.mode === 'random') ids = randomItems(ctx.s, Math.max(1, plan.count || 1));
+  else { const known = new Set(items.map((x) => x.key)); ids = (plan.ids || []).filter((k) => known.has(k)); }
+  if (!ids.length) return done();
+  if (kind === 'free') ctx.free = { chosen: ids }; else ctx.ritual.chosen = ids;
+  go('player', { i: 0 });
+}
+
+/** Lancé par un parent : histoires (selon le plan), puis la nuit ou la sieste. */
+export async function launchNight(type, plan) {
   if (ctx.s.guide && !ctx.s.guide.night) { ctx.s.guide.night = true; save(); }
   if (ctx.night) { ctx.night = null; await kv.del('night'); } // une nuit lancée toute seule par l'horloge
   if (ctx.s.clock && ctx.s.clock.override) { delete ctx.s.clock.override; save(); }
@@ -126,10 +143,15 @@ export async function launchNight(type, ids = [], childPicks = false) {
   ctx.ritual = { type, steps: [{ id: 'histoire', on: true, dur: 0 }, { id: 'nuit', on: true, dur: 0 }], idx: 0, chosen: [], ambience: false };
   keepAwake();
   stopAmbience(true); // le son de la nuit viendra après les histoires
-  if (childPicks) return go('pick', { max: type === 'sieste' ? ctx.s.stories.napChoose : ctx.s.stories.choose });
-  if (!ids.length) return enterNight(type);
-  ctx.ritual.chosen = ids;
-  go('player', { i: 0 });
+  startStories(type, plan);
+}
+
+/** Histoires seules (moment « Histoire » de la journée, ou depuis l'espace parent), sans lancer la nuit. */
+export function launchStories(plan) {
+  setBedMuted(false);
+  ctx.ritual = null;
+  ctx.free = { chosen: [] };
+  startStories('free', plan);
 }
 
 export function nextStep() {
@@ -139,12 +161,7 @@ export function nextStep() {
   const step = r.steps[r.idx];
   if (!step) return enterNight(r.type);
   // Le son de la nuit (pluie, bruit blanc…) ne démarre qu'après les histoires : enterNight s'en charge.
-  if (step.id === 'histoire') {
-    const st = ctx.s.stories;
-    const pl = st.mode === 'playlist' && ctx.s.playlists.find((p) => p.id === st.playlistId);
-    if (pl && pl.storyIds.length) { r.chosen = [...pl.storyIds]; return go('player', { i: 0 }); }
-    return go('pick', { max: r.type === 'sieste' ? st.napChoose : st.choose });
-  }
+  if (step.id === 'histoire') return startStories(r.type, (ctx.s.launch && ctx.s.launch[r.type]) || { mode: 'child', count: 2 });
   if (step.id === 'nuit') return enterNight(r.type);
   go('moment', { id: step.id, dur: step.dur });
 }
