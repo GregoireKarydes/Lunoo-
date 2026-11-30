@@ -224,21 +224,24 @@ function inviteBlock() {
   } else if (inv.step === 2) {
     const lib = library(ctx.s).filter((x) => x.kind === 'builtin');
     const todo = lib.filter((x) => !x.versions.length), done = lib.filter((x) => x.versions.length);
+    // Une carte par histoire : couverture, titre, durée, et une coche bien visible quand elle est choisie.
     const row = (st) => { const on = inv.stories.indexOf(st.id) >= 0; const by = st.versions.map((v) => v.voice).join(', '); return `
-      <button type="button" class="inv-story ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
-        <span class="thumb sm" style="background:${st.bg}">${animalSVG(st.animal, { size: 44 })}</span>
-        <span class="grow"><strong>${esc(st.title)}</strong><span class="muted small">${storyLength(st.minutes).label} · ${st.minutes} min${by ? ` · déjà racontée par ${esc(by)}` : ' · pas encore de voix'}</span></span>
-        <span class="inv-check">${on ? icon(ICONS.check, 18) : ''}</span></button>`; };
+      <button type="button" class="inv-card ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
+        <span class="inv-cover" style="background:${st.bg}">${animalSVG(st.animal, { size: 60 })}<span class="inv-check">${icon(ICONS.check, 16)}</span></span>
+        <span class="inv-txt"><strong>${esc(st.title)}</strong><span>${storyLength(st.minutes).label} · ${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
+      </button>`; };
+    const section = (title, list, ico) => `<div class="inv-sec"><h4>${ico || ''}${title}<span>${list.length}</span></h4><div class="inv-grid">${list.map(row).join('')}</div></div>`;
     body = `<h3>Quelle histoire à lire ?</h3>
       <div class="wz-grid g2">
         <button type="button" class="wz-tile ${inv.mode === 'moi' ? 'sel' : ''}" data-act="inv-mode" data-v="moi">${icon(ICONS.list, 34)}<strong>Je choisis</strong><span>${who} pourra enregistrer seulement l’histoire (ou les histoires) que vous cochez</span></button>
         <button type="button" class="wz-tile ${inv.mode === 'proche' ? 'sel' : ''}" data-act="inv-mode" data-v="proche">${icon(ICONS.famille, 34)}<strong>${who} choisit librement</strong><span>toutes les histoires, autant que l’envie le dit</span></button>
       </div>
       ${inv.mode === 'moi' ? `<div class="inv-list">
-        ${todo.length ? `<span class="label">Pas encore de voix</span>${WORLD_ORDER.filter((w) => todo.some((x) => x.world === w)).map((w) => `<span class="inv-world">${animalSVG(WORLDS[w].animal, { size: 24 })}${WORLDS[w].label}</span>${todo.filter((x) => x.world === w).map(row).join('')}`).join('')}` : ''}
-        ${done.length ? `<span class="label">Déjà racontées (une autre voix, c’est bien aussi)</span>${done.map(row).join('')}` : ''}
+        ${WORLD_ORDER.filter((w) => todo.some((x) => x.world === w)).map((w) => section(WORLDS[w].label, todo.filter((x) => x.world === w), `<span class="inv-ico">${animalSVG(WORLDS[w].animal, { size: 28 })}</span>`)).join('')}
+        ${done.length ? section('Déjà racontées · une autre voix, c’est bien aussi', done) : ''}
       </div>` : ''}
-      <div class="inv-foot"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>
+      <div class="inv-foot sticky"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>
+        ${inv.mode === 'moi' ? `<span class="inv-count">${inv.stories.length ? `${inv.stories.length} histoire${inv.stories.length > 1 ? 's' : ''} choisie${inv.stories.length > 1 ? 's' : ''}` : 'Touchez une ou plusieurs histoires'}</span>` : ''}
         <button type="button" class="btn primary" data-act="inv-next2" ${inv.mode === 'moi' && !inv.stories.length ? 'disabled' : ''}>Suivant</button></div>`;
   } else {
     const link = inviteLink();
