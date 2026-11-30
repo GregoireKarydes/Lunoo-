@@ -15,7 +15,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Boîte aux lettres des voix : déploie le relais Cloudflare (dossier relay/).
+  # Il faut deux secrets du dépôt : CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID (voir relay/README.md).
+  # Sans eux, cette étape ne fait rien et Lunoo garde l'envoi des voix par fichier.
+  relay:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.url.outputs.url }}
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET: lunoo-voix
+    steps:
+      - id: check
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then echo "on=1" >> "$GITHUB_OUTPUT"; else echo "Pas de secrets Cloudflare : relais non déployé."; fi
+      - if: steps.check.outputs.on
+        uses: actions/checkout@v4
+      - name: Stockage R2 (création si besoin, effacement après 14 jours)
+        if: steps.check.outputs.on
+        run: |
+          api() { curl -sS -X "$1" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT$2" -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" ${3:+--data "$3"}; }
+          # Crée le bucket ; s'il existe déjà, Cloudflare répond une erreur qu'on ignore.
+          api POST /r2/buckets "{\"name\":\"$BUCKET\"}" > /dev/null || true
+          # Seules les histoires (b/…) expirent : les marqueurs « lien désactivé » (closed/…) restent.
+          out=$(api PUT "/r2/buckets/$BUCKET/lifecycle" '{"rules":[{"id":"efface-14j","enabled":true,"conditions":{"prefix":"b/"},"deleteObjectsTransition":{"condition":{"type":"Age","maxAge":1209600}}}]}')
+          echo "$out" | grep -q '"success":true' || { echo "$out"; echo "::error::Impossible de régler le bucket R2. R2 est-il activé sur le compte ? Le jeton a-t-il « Workers R2 Storage : Edit » ?"; exit 1; }
+      - name: Déployer le relais
+        if: steps.check.outputs.on
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          command: deploy --var ALLOWED_ORIGINS:https://${{ github.repository_owner }}.github.io
+      - id: url
+        name: Adresse du relais
+        if: steps.check.outputs.on
+        run: |
+          sub=$(curl -sS "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/subdomain" -H "Authorization: Bearer $CF_TOKEN" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then echo "::error::Sous-domaine workers.dev introuvable : ouvrez une fois Workers dans le tableau de bord Cloudflare."; exit 1; fi
+          url="https://lunoo-relay.$sub.workers.dev"
+          curl -sS -o /dev/null -w "Relais : $url (HTTP %{http_code})\n" -X OPTIONS "$url/box/x"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
   deploy:
+    needs: relay
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -23,10 +68,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Préparer le site (sans les outils ni la doc)
+        env:
+          RELAY_URL: ${{ needs.relay.outputs.url }}
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest sw.js css js fonts icons _site/
+          cp -r index.html manifest.webmanifest sw.js css js fonts icons assets _site/
           touch _site/.nojekyll
+          if [ -n "$RELAY_URL" ]; then
+            sed -i "s#^export const RELAY_URL = '.*';#export const RELAY_URL = '$RELAY_URL';#" _site/js/boite.js
+            grep -q "RELAY_URL = '$RELAY_URL'" _site/js/boite.js || { echo "::error::RELAY_URL non injecté dans js/boite.js"; exit 1; }
+            # Nouvelle version du cache hors ligne quand l'adresse du relais change : les tablettes la récupèrent.
+            sed -i "s#^const VERSION = '\(.*\)';#const VERSION = '\1-r$(echo -n "$RELAY_URL" | md5sum | cut -c1-6)';#" _site/sw.js
+            grep "^const VERSION" _site/sw.js
+            echo "Boîte aux lettres branchée sur $RELAY_URL"
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

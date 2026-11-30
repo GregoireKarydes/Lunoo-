@@ -1,6 +1,6 @@
 // Service worker : garde Lunoo disponible hors ligne.
 // Changez VERSION à chaque mise en ligne pour que les tablettes récupèrent la nouvelle version.
-const VERSION = 'lunoo-v1.17.1';
+const VERSION = 'lunoo-v1.18.0';
 const FILES = [
   './',
   'index.html',
@@ -26,6 +26,7 @@ const FILES = [
   'js/moment-edit.js',
   'js/legacy.js',
   'js/voix.js',
+  'js/boite.js',
   'js/vendor/qrcode.js',
   'assets/awake.mp4',
   'fonts/fredoka-latin-500-normal.woff2',
@@ -58,7 +59,8 @@ self.addEventListener('activate', (e) => {
 // Cache d'abord (hors ligne), puis réseau ; les nouvelles réponses sont mises en cache.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // Jamais de cache pour les requêtes « no-store » (boîte aux lettres des voix).
+  if (req.method !== 'GET' || req.cache === 'no-store' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }

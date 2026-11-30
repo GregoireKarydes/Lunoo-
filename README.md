@@ -11,7 +11,7 @@ Lunoo transforme une tablette (ou un ancien téléphone) en compagnon du soir : 
 - **Sauvegarde** : export / import d'un fichier depuis l'espace parent.
 - **Sons générés en direct** (Web Audio) : pluie, vagues, ronron, battements, bruit blanc, bruit rose. Volume plafonné, arrêt automatique.
 - **Studio voix** : enregistrement page par page avec le micro de la tablette (MediaRecorder).
-- **Voix d’un proche** : un proche ouvre un lien (QR code ou SMS) sur son téléphone, enregistre une histoire et envoie un fichier que la tablette importe. Indispensable sur les vieux iPad (iOS 12) qui ne savent pas enregistrer.
+- **Voix d’un proche** : un proche ouvre un lien d'invitation (QR code ou SMS) sur son téléphone et enregistre une histoire. Avec la **boîte aux lettres** (relais Cloudflare, dossier `relay/`), l'histoire arrive toute seule sur la tablette, chiffrée de bout en bout ; le parent l'écoute puis l'ajoute. Sans relais, le proche envoie un fichier que la tablette importe. Indispensable sur les vieux iPad (iOS 12) qui ne savent pas enregistrer.
 - **Vieilles tablettes** : `js/legacy.js` (ES5) rend Lunoo utilisable sur iPad sous iOS 12 (événements tactiles, `gap` flex, Blob.text). Le code des modules doit rester lisible par Safari 12 : pas de `?.`, `??`, `replaceAll`.
 - **Histoires fournies** : 6 textes originaux personnalisés avec le prénom et l'animal de l'enfant, lus par la voix de synthèse de la tablette tant que personne ne les a enregistrés.
 - **Import de sons** : un parent peut ajouter un fichier audio dont il a les droits.
@@ -69,9 +69,11 @@ js/onboarding.js  premier lancement
 js/child.js       écrans de l'enfant
 js/parent.js      espace parent
 js/studio.js      studio voix
-js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import)
+js/voix.js        voix d’un proche (lien, mode enregistreur sur téléphone, import, boîte aux lettres)
+js/boite.js       boîte aux lettres : chiffrement AES-GCM et dialogue avec le relais
 js/legacy.js      compatibilité iOS 12 (script classique ES5)
 js/vendor/        qrcode.js (Kazuhiko Arase, MIT)
+relay/            Cloudflare Worker de la boîte aux lettres (voir relay/README.md)
 ```
 
 ## Sources sur le sommeil de l'enfant
@@ -100,3 +102,7 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Sons pour dormir** inspirés des veilleuses musicales : berceuse de Brahms (domaine public), mélodie douce originale, « ventre de maman », arrêt après 30 min possible. L'animal respire lentement la nuit.
 - **Lancer la nuit = tout régler au même endroit** : histoires (je choisis / l'enfant choisit combien / sans), son après les histoires, durée, lumière. Les choix sont gardés pour la fois suivante : la première nuit sert d'installation.
 - **Paroles de l'animal** : phrases bienveillantes et variées pour chaque moment, avec ce qui vient après ; aussi pour l'annonce vocale des moments.
+
+## Version 1.18
+
+- **Boîte aux lettres des voix** : le lien d'invitation envoie l'histoire du proche directement à la tablette, sans fichier à manipuler. Chiffrement de bout en bout (la clé reste dans le lien, après le #), barre de progression côté proche, écoute et validation par le parent avant que l'enfant l'entende, alerte sur l'accueil parent, « Créer un nouveau lien » pour désactiver l'ancien. Effacement automatique après 14 jours. Le partage de fichier reste en secours.
