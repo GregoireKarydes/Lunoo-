@@ -52,7 +52,7 @@ export async function removeVersion(s, storyId, verId) {
 export function library(s) {
   const child = s.child;
   const out = BUILTIN_STORIES.map((st) => ({
-    id: st.id, kind: 'builtin', title: storyPage(st.title, child), animal: st.animal, bg: st.bg, amb: st.amb || null,
+    id: st.id, kind: 'builtin', world: st.world || 'bois', title: storyPage(st.title, child), animal: st.animal, bg: st.bg, amb: st.amb || null,
     ambs: st.ambs || null, fx: st.fx || null, pages: st.pages, minutes: storyMinutes(st.pages), versions: versionsOf(s, st.id),
   }));
   // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
@@ -60,7 +60,7 @@ export function library(s) {
     const L = LEGACY_STORIES[id];
     if (!L || BUILTIN_STORIES.some((b) => b.id === id)) return;
     const vs = versionsOf(s, id);
-    out.push({ id, kind: 'legacy', title: L.title, animal: L.animal, bg: L.bg, amb: L.amb, ambs: null, fx: null, pages: Array((vs[0] && vs[0].pages) || 1).fill(''), minutes: null, versions: vs });
+    out.push({ id, kind: 'legacy', world: 'bois', title: L.title, animal: L.animal, bg: L.bg, amb: L.amb, ambs: null, fx: null, pages: Array((vs[0] && vs[0].pages) || 1).fill(''), minutes: null, versions: vs });
   });
   return out;
 }
@@ -69,7 +69,7 @@ export function library(s) {
 export function playable(s) {
   const items = [];
   library(s).forEach((st) => st.versions.forEach((v) => items.push({
-    key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, title: st.title, animal: st.animal, bg: st.bg,
+    key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, world: st.world, title: st.title, animal: st.animal, bg: st.bg,
     amb: st.amb, ambs: st.ambs, fx: st.fx, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
   })));
   (s.customStories || []).forEach((c) => items.push({ key: c.id, storyId: c.id, verId: null, kind: 'import', title: c.title, animal: c.animal || 'hibou', bg: c.bg || '#ECE7DD', amb: null, ambs: null, fx: null, minutes: c.minutes || null, pageCount: 1, voice: c.voice || 'Famille' }));

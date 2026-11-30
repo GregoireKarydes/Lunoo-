@@ -1,6 +1,6 @@
 // Écrans de l'enfant : accueil, choix des histoires, lecture, moments, nuit, réveil.
 import { ctx, esc, go, render, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake } from './ctx.js';
-import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, storyLength, DONE_SAY, momentTalk } from './data.js';
+import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, storyLength, DONE_SAY, momentTalk, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
 import { playable, findItem, playStory } from './narrator.js';
@@ -176,11 +176,14 @@ ctx.screens.pick = {
     let items = stories;
     if (['courte', 'moyenne', 'longue'].includes(tab)) items = stories.filter((x) => x.minutes && storyLength(x.minutes).id === tab);
     else if (tab.indexOf('v:') === 0) items = stories.filter((x) => x.voice === tab.slice(2));
+    else if (tab.indexOf('w:') === 0) items = stories.filter((x) => x.world === tab.slice(2));
+    const worlds = WORLD_ORDER.filter((w) => stories.some((x) => x.world === w));
     const sel = pickState.sel;
     const count = sel.length;
     const full = max && count >= max;
     const tabs = [['toutes', 'Toutes']]
       .concat(voices.length > 1 ? voices.map((v) => ['v:' + v, `${icon(ICONS.coeur, 16)} ${esc(v)}`]) : [])
+      .concat(worlds.length > 1 ? worlds.map((w) => ['w:' + w, `<span class="tab-ico">${animalSVG(WORLDS[w].animal, { size: 30 })}</span>${WORLDS[w].short}`]) : [])
       .concat([['courte', moons(1) + ' Petites'], ['moyenne', moons(2) + ' Moyennes'], ['longue', moons(3) + ' Longues']]);
     return `<div class="screen child pick" style="background:${pal().bg}">
       ${parentCorner(pal().bg)}

@@ -62,7 +62,8 @@ js/reorder.js     glisser-déposer des moments (doigt, souris, clavier)
 js/moment-edit.js personnaliser ou créer un moment
 js/store.js       IndexedDB, réglages, sauvegarde
 js/data.js        animaux, couleurs, moments
-js/stories.js     les 16 histoires (univers du pays de Lunoo) et les anciennes histoires
+js/stories.js     les 16 premières histoires, assemblage des 50, anciennes histoires
+js/stories-*.js   histoires par coin du pays : mer, ferme, savane, froid (montagnes et banquise), ciel
 js/animal.js      dessins SVG
 js/sound.js       sons générés
 js/narrator.js    lecture des histoires
@@ -126,3 +127,10 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Lancer** : l'enfant choisit (1 à 5 histoires, ou sans limite), je choisis, au hasard (histoires et voix variées) ou pas d'histoire ; derniers réglages par défaut ; avertissement s'il n'y a pas assez d'histoires enregistrées. Pendant le moment « Histoire » de la journée : bouton à maintenir « Lancer les histoires ».
 - **Immersion** : générique, bruitages et ambiance toujours présents ; l'ambiance change de décor au fil de l'histoire.
 - **Tutoriel** en 8 étapes illustrées, à la fin du premier lancement et dans le menu parent.
+
+## Version 1.21
+
+- **50 histoires** (34 nouvelles), rangées par coin du pays de Lunoo : la forêt des Noisetiers, la Ferme des Tournesols, la Baie des Coquillages, la Grande Savane, les Montagnes Bleues, la Banquise et le ciel. 14 courtes, 18 moyennes, 18 longues.
+- **23 nouveaux animaux** dessinés : baleine, dauphin, tortue, poulpe, crabe, phoque, vache, cochon, poule, âne, chèvre, lion, éléphant, girafe, zèbre, hippopotame, singe, marmotte, écureuil, hérisson, cerf, ours blanc.
+- **Nouvelles ambiances** (fond de la mer, soir dans la savane, ferme, alpage, neige) et **nouveaux bruitages** (baleine, mouettes, clapotis, meuh, cloches, tambour, éléphant, marmotte, sabots, poussins, pas dans la neige).
+- Histoires rangées par coin du pays dans la bibliothèque, l'invitation, le lancement (« Où ? ») et le choix de l'enfant (onglets avec l'animal).

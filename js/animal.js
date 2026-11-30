@@ -1,4 +1,4 @@
-// Dessin des cinq compagnons en SVG (endormis ou réveillés).
+// Dessin des animaux de Lunoo en SVG (endormis ou réveillés), tous sur le même gabarit 200 × 200.
 import { PALETTES, ANIMALS } from './data.js';
 import { pop } from './sound.js';
 
@@ -66,7 +66,135 @@ const SHAPES = {
     <ellipse cx="100" cy="126" rx="46" ry="54" fill="${b}"/>
     <circle cx="84" cy="78" r="16" fill="${l}"/><circle cx="100" cy="72" r="18" fill="${l}"/><circle cx="116" cy="78" r="16" fill="${l}"/>
     <ellipse cx="100" cy="150" rx="8" ry="5" fill="#E98A9A"/>`,
+  // ---------- La Baie des Coquillages ----------
+  baleine: (b, l) => `
+    <path d="M100 40 Q92 22 80 26 M100 40 Q100 18 100 14 M100 40 Q108 22 120 26" stroke="#8FD0F2" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="100" cy="122" rx="84" ry="64" fill="${b}"/>
+    <path d="M30 140 Q100 196 170 140 Q100 170 30 140 Z" fill="${l}"/>
+    <path d="M56 156 L60 166 M78 162 L80 174 M100 164 L100 176 M122 162 L120 174 M144 156 L140 166" stroke="${b}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M86 140 Q100 150 114 140" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  dauphin: (b, l) => `
+    <path d="M100 52 L128 22 L132 64 Z" fill="${b}"/>
+    <ellipse cx="100" cy="116" rx="66" ry="64" fill="${b}"/>
+    <ellipse cx="100" cy="160" rx="34" ry="18" fill="${l}"/>
+    <path d="M78 158 Q100 168 122 158" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="100" cy="64" r="4" fill="${DARK}" opacity=".5"/>`,
+  tortue: (b, l) => `
+    <ellipse cx="100" cy="86" rx="88" ry="52" fill="${l}"/>
+    <path d="M30 86 Q100 40 170 86 M60 64 L74 90 M100 52 L100 84 M140 64 L126 90" stroke="#7A5530" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
+    <circle cx="100" cy="128" r="56" fill="${b}"/>
+    <path d="M84 150 Q100 160 116 150" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="66" cy="134" r="7" fill="#F6A6A6" opacity=".7"/><circle cx="134" cy="134" r="7" fill="#F6A6A6" opacity=".7"/>`,
+  poulpe: (b, l) => `
+    ${[30, 60, 90, 120, 150].map((x, i) => `<path d="M${x + 10} 150 Q${x - 6} ${178 + (i % 2) * 8} ${x + 12} 192" stroke="${b}" stroke-width="20" fill="none" stroke-linecap="round"/>`).join('')}
+    <ellipse cx="100" cy="104" rx="70" ry="72" fill="${b}"/>
+    <circle cx="70" cy="62" r="8" fill="${l}"/><circle cx="128" cy="56" r="6" fill="${l}"/><circle cx="146" cy="84" r="7" fill="${l}"/><circle cx="54" cy="88" r="5" fill="${l}"/>
+    <ellipse cx="100" cy="140" rx="10" ry="7" fill="${DARK}"/>`,
+  crabe: (b, l) => `
+    <path d="M40 100 L28 52 M160 100 L172 52" stroke="${b}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M28 52 m-20 0 a20 20 0 1 0 40 0 l-20 6 Z" fill="${b}"/><path d="M172 52 m-20 0 a20 20 0 1 0 40 0 l-20 6 Z" fill="${b}"/>
+    <path d="M78 106 L72 84 M122 106 L128 84" stroke="${b}" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="100" cy="136" rx="78" ry="50" fill="${b}"/>
+    <ellipse cx="100" cy="156" rx="40" ry="16" fill="${l}"/>
+    <path d="M86 148 Q100 158 114 148" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  phoque: (b, l) => `
+    <circle cx="100" cy="118" r="66" fill="${b}"/>
+    <circle cx="88" cy="146" r="16" fill="${l}"/><circle cx="112" cy="146" r="16" fill="${l}"/>
+    <ellipse cx="100" cy="134" rx="10" ry="7" fill="${DARK}"/>
+    <path d="M70 146 L44 140 M70 152 L44 156 M130 146 L156 140 M130 152 L156 156" stroke="${DARK}" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>`,
+  // ---------- La Ferme des Tournesols ----------
+  vache: (b, l) => `
+    <path d="M62 60 Q52 36 64 30 M138 60 Q148 36 136 30" stroke="#E9D9B8" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <ellipse cx="34" cy="90" rx="26" ry="12" fill="${b}" transform="rotate(-18 34 90)"/><ellipse cx="166" cy="90" rx="26" ry="12" fill="${b}" transform="rotate(18 166 90)"/>
+    <ellipse cx="100" cy="112" rx="62" ry="66" fill="${b}"/>
+    <path d="M58 70 Q76 60 84 82 Q70 96 56 88 Z" fill="${DARK}" opacity=".85"/><path d="M134 128 Q156 120 158 142 Q140 150 132 140 Z" fill="${DARK}" opacity=".85"/>
+    <ellipse cx="100" cy="158" rx="44" ry="26" fill="${l}"/>
+    <ellipse cx="86" cy="158" rx="6" ry="8" fill="${DARK}" opacity=".7"/><ellipse cx="114" cy="158" rx="6" ry="8" fill="${DARK}" opacity=".7"/>`,
+  cochon: (b, l) => `
+    <path d="M44 74 L52 30 L86 62 Z" fill="${b}"/><path d="M156 74 L148 30 L114 62 Z" fill="${b}"/>
+    <path d="M56 64 L60 44 L76 60 Z" fill="${l}"/><path d="M144 64 L140 44 L124 60 Z" fill="${l}"/>
+    <circle cx="100" cy="120" r="64" fill="${b}"/>
+    <ellipse cx="100" cy="148" rx="26" ry="18" fill="${l}"/>
+    <ellipse cx="92" cy="148" rx="5" ry="7" fill="#B9566A"/><ellipse cx="108" cy="148" rx="5" ry="7" fill="#B9566A"/>`,
+  poule: (b, l) => `
+    <circle cx="90" cy="54" r="12" fill="#E2574C"/><circle cx="106" cy="48" r="14" fill="#E2574C"/>
+    <ellipse cx="100" cy="122" rx="62" ry="64" fill="${b}"/><ellipse cx="100" cy="164" rx="40" ry="20" fill="${l}"/>
+    <path d="M90 128 L110 128 L100 144 Z" fill="#F5C451"/><ellipse cx="100" cy="152" rx="6" ry="9" fill="#E2574C"/>
+    <circle cx="62" cy="132" r="8" fill="#F6A6A6" opacity=".7"/><circle cx="138" cy="132" r="8" fill="#F6A6A6" opacity=".7"/>`,
+  ane: (b, l) => `
+    <ellipse cx="62" cy="42" rx="13" ry="38" fill="${b}" transform="rotate(-16 62 42)"/><ellipse cx="138" cy="42" rx="13" ry="38" fill="${b}" transform="rotate(16 138 42)"/>
+    <ellipse cx="62" cy="44" rx="5" ry="24" fill="${DARK}" opacity=".35" transform="rotate(-16 62 44)"/><ellipse cx="138" cy="44" rx="5" ry="24" fill="${DARK}" opacity=".35" transform="rotate(16 138 44)"/>
+    <ellipse cx="100" cy="118" rx="54" ry="70" fill="${b}"/>
+    <path d="M86 50 Q100 36 114 50 Q108 62 100 58 Q92 62 86 50 Z" fill="${DARK}" opacity=".6"/>
+    <ellipse cx="100" cy="164" rx="40" ry="26" fill="${l}"/>
+    <ellipse cx="88" cy="162" rx="5" ry="6" fill="${DARK}" opacity=".7"/><ellipse cx="112" cy="162" rx="5" ry="6" fill="${DARK}" opacity=".7"/>`,
+  chevre: (b, l) => `
+    <path d="M78 64 Q66 30 50 40 M122 64 Q134 30 150 40" stroke="#B9A27E" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <ellipse cx="38" cy="96" rx="24" ry="10" fill="${b}" transform="rotate(14 38 96)"/><ellipse cx="162" cy="96" rx="24" ry="10" fill="${b}" transform="rotate(-14 162 96)"/>
+    <ellipse cx="100" cy="116" rx="54" ry="64" fill="${b}"/>
+    <path d="M90 168 Q100 196 110 168 Z" fill="${l}"/>
+    <ellipse cx="100" cy="150" rx="24" ry="16" fill="${l}"/><ellipse cx="100" cy="144" rx="7" ry="5" fill="#E98A9A"/>`,
+  // ---------- La Grande Savane ----------
+  lion: (b, l) => `
+    ${Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return `<circle cx="${(100 + Math.cos(a) * 62).toFixed(1)}" cy="${(114 + Math.sin(a) * 60).toFixed(1)}" r="24" fill="#C8742E"/>`; }).join('')}
+    <circle cx="62" cy="68" r="14" fill="${b}"/><circle cx="138" cy="68" r="14" fill="${b}"/>
+    <circle cx="100" cy="118" r="58" fill="${b}"/>
+    <ellipse cx="100" cy="150" rx="28" ry="20" fill="${l}"/>
+    <path d="M90 136 L110 136 L100 146 Z" fill="${DARK}"/>`,
+  elephant: (b, l) => `
+    <ellipse cx="38" cy="108" rx="34" ry="46" fill="${b}"/><ellipse cx="162" cy="108" rx="34" ry="46" fill="${b}"/>
+    <ellipse cx="38" cy="110" rx="20" ry="30" fill="${l}"/><ellipse cx="162" cy="110" rx="20" ry="30" fill="${l}"/>
+    <circle cx="100" cy="108" r="56" fill="${b}"/>
+    <path d="M100 130 Q96 168 112 184 Q122 190 126 180" stroke="${b}" stroke-width="22" fill="none" stroke-linecap="round"/>
+    <circle cx="70" cy="132" r="7" fill="#F6A6A6" opacity=".7"/><circle cx="130" cy="132" r="7" fill="#F6A6A6" opacity=".7"/>`,
+  girafe: (b, l) => `
+    <path d="M80 56 L76 24 M120 56 L124 24" stroke="#8A5A3C" stroke-width="7" stroke-linecap="round"/><circle cx="76" cy="22" r="8" fill="#8A5A3C"/><circle cx="124" cy="22" r="8" fill="#8A5A3C"/>
+    <ellipse cx="46" cy="80" rx="20" ry="9" fill="${b}" transform="rotate(-24 46 80)"/><ellipse cx="154" cy="80" rx="20" ry="9" fill="${b}" transform="rotate(24 154 80)"/>
+    <ellipse cx="100" cy="112" rx="54" ry="66" fill="${b}"/>
+    <circle cx="70" cy="74" r="9" fill="#C9874A"/><circle cx="132" cy="80" r="8" fill="#C9874A"/><circle cx="60" cy="136" r="7" fill="#C9874A"/><circle cx="142" cy="132" r="9" fill="#C9874A"/>
+    <ellipse cx="100" cy="158" rx="36" ry="24" fill="${l}"/><ellipse cx="90" cy="156" rx="4" ry="5" fill="${DARK}" opacity=".6"/><ellipse cx="110" cy="156" rx="4" ry="5" fill="${DARK}" opacity=".6"/>`,
+  zebre: (b, l) => `
+    <path d="M70 46 L100 24 L130 46 L118 60 L100 50 L82 60 Z" fill="${DARK}"/>
+    <ellipse cx="54" cy="66" rx="12" ry="26" fill="${b}" transform="rotate(-30 54 66)"/><ellipse cx="146" cy="66" rx="12" ry="26" fill="${b}" transform="rotate(30 146 66)"/>
+    <ellipse cx="100" cy="114" rx="54" ry="70" fill="${b}"/>
+    <path d="M52 92 Q66 88 72 96 M48 118 Q64 112 70 122 M148 92 Q134 88 128 96 M152 118 Q136 112 130 122 M90 60 Q100 70 110 60 M86 76 Q100 86 114 76" stroke="${DARK}" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="100" cy="162" rx="38" ry="24" fill="${l}"/><ellipse cx="88" cy="160" rx="5" ry="6" fill="${DARK}"/><ellipse cx="112" cy="160" rx="5" ry="6" fill="${DARK}"/>`,
+  hippo: (b, l) => `
+    <circle cx="58" cy="58" r="14" fill="${b}"/><circle cx="142" cy="58" r="14" fill="${b}"/><circle cx="58" cy="58" r="6" fill="${l}"/><circle cx="142" cy="58" r="6" fill="${l}"/>
+    <ellipse cx="100" cy="108" rx="64" ry="58" fill="${b}"/>
+    <ellipse cx="100" cy="156" rx="72" ry="36" fill="${b}"/><ellipse cx="100" cy="160" rx="56" ry="24" fill="${l}"/>
+    <ellipse cx="78" cy="146" rx="6" ry="8" fill="${DARK}" opacity=".7"/><ellipse cx="122" cy="146" rx="6" ry="8" fill="${DARK}" opacity=".7"/>`,
+  singe: (b, l) => `
+    <circle cx="36" cy="110" r="24" fill="${b}"/><circle cx="164" cy="110" r="24" fill="${b}"/><circle cx="36" cy="110" r="13" fill="${l}"/><circle cx="164" cy="110" r="13" fill="${l}"/>
+    <circle cx="100" cy="112" r="64" fill="${b}"/>
+    <path d="M100 90 Q72 66 58 96 Q50 128 70 150 Q100 176 130 150 Q150 128 142 96 Q128 66 100 90 Z" fill="${l}"/>
+    <path d="M86 150 Q100 160 114 150" stroke="${DARK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="94" cy="136" r="3" fill="${DARK}"/><circle cx="106" cy="136" r="3" fill="${DARK}"/>`,
+  // ---------- Les Montagnes Bleues ----------
+  marmotte: (b, l) => `
+    <circle cx="58" cy="70" r="13" fill="${b}"/><circle cx="142" cy="70" r="13" fill="${b}"/>
+    <ellipse cx="100" cy="122" rx="64" ry="62" fill="${b}"/><ellipse cx="100" cy="150" rx="34" ry="24" fill="${l}"/>
+    <ellipse cx="100" cy="136" rx="9" ry="6" fill="${DARK}"/>
+    <rect x="92" y="148" width="8" height="14" rx="2" fill="#fff" stroke="${DARK}" stroke-width="2"/><rect x="100" y="148" width="8" height="14" rx="2" fill="#fff" stroke="${DARK}" stroke-width="2"/>`,
+  ecureuil: (b, l) => `
+    <path d="M150 180 Q206 150 182 84 Q168 50 140 70 Q170 90 160 126 Q150 156 150 180 Z" fill="${b}"/><path d="M160 150 Q186 120 172 88" stroke="${l}" stroke-width="8" fill="none" stroke-linecap="round" opacity=".7"/>
+    <path d="M56 78 L58 36 L66 30 L86 66 Z" fill="${b}"/><path d="M144 78 L142 36 L134 30 L114 66 Z" fill="${b}"/>
+    <ellipse cx="100" cy="120" rx="60" ry="58" fill="${b}"/><ellipse cx="100" cy="148" rx="30" ry="22" fill="${l}"/>
+    <ellipse cx="100" cy="136" rx="7" ry="5" fill="${DARK}"/>`,
+  herisson: (b, l) => `
+    ${Array.from({ length: 13 }, (_, i) => { const a = Math.PI + i / 12 * Math.PI; const x1 = 100 + Math.cos(a) * 60, y1 = 120 + Math.sin(a) * 56, x2 = 100 + Math.cos(a) * 94, y2 = 120 + Math.sin(a) * 88; const a2 = a + 0.13, x3 = 100 + Math.cos(a2) * 60, y3 = 120 + Math.sin(a2) * 56; return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} Z" fill="${b}"/>`; }).join('')}
+    <ellipse cx="100" cy="122" rx="66" ry="60" fill="${b}"/>
+    <ellipse cx="100" cy="136" rx="50" ry="44" fill="${l}"/>
+    <circle cx="100" cy="150" r="9" fill="${DARK}"/>`,
+  cerf: (b, l) => `
+    <path d="M74 60 L58 18 M66 40 L46 34 M62 28 L72 12 M126 60 L142 18 M134 40 L154 34 M138 28 L128 12" stroke="#8A5A3C" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="44" cy="84" rx="24" ry="11" fill="${b}" transform="rotate(-22 44 84)"/><ellipse cx="156" cy="84" rx="24" ry="11" fill="${b}" transform="rotate(22 156 84)"/>
+    <ellipse cx="100" cy="116" rx="56" ry="66" fill="${b}"/>
+    <ellipse cx="100" cy="158" rx="32" ry="22" fill="${l}"/><ellipse cx="100" cy="148" rx="10" ry="7" fill="${DARK}"/>
+    <circle cx="72" cy="80" r="4" fill="${l}"/><circle cx="130" cy="78" r="4" fill="${l}"/><circle cx="62" cy="130" r="4" fill="${l}"/>`,
 };
+SHAPES.oursblanc = SHAPES.ours;
+
 
 const EYES_OPEN = `
   <g class="eyes"><circle cx="78" cy="106" r="14" fill="#fff"/><circle cx="122" cy="106" r="14" fill="#fff"/>

@@ -3,7 +3,7 @@ import { ctx, esc, go, render, save, uid, fmtDur, sleepCheck, nextStep, launchNi
 import { checkInbox, inboxCount } from './voix.js';
 import { daySlots, currentSlot, setOverride, moveSlot } from './clock.js';
 import { editMoment } from './moment-edit.js';
-import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength } from './data.js';
+import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon } from './animal.js';
 import { canDo, dayKey } from './rewards.js';
 import { parentLayout, toggle, chips, stepper, toast, ask, confirmBox } from './ui.js';
@@ -230,7 +230,8 @@ ctx.screens['p-stories'] = {
   render() {
     const s = ctx.s, name = childName();
     const lib = library(s);
-    const withVoice = lib.filter((x) => x.versions.length);
+    const byWorld = (a, b) => WORLD_ORDER.indexOf(a.world) - WORLD_ORDER.indexOf(b.world);
+    const withVoice = lib.filter((x) => x.versions.length).sort(byWorld);
     const todo = lib.filter((x) => !x.versions.length && x.kind === 'builtin');
     const nBuiltin = lib.filter((x) => x.kind === 'builtin').length;
     const nDone = withVoice.filter((x) => x.kind === 'builtin').length;
@@ -254,14 +255,16 @@ ctx.screens['p-stories'] = {
         </div>`).join('')}</div>` : ''}
       ${todo.length ? `<h2 class="sec-title">À faire enregistrer <span class="muted">(${todo.length})</span></h2>
       <p class="muted small sec-sub">Invisibles pour ${name} tant que personne ne les a lues. Touchez « Demander » : vous choisirez à qui envoyer le lien.</p>
-      <div class="pstory-grid">${todo.map((st) => `
-        <div class="pstory todo">
-          <div class="pstory-top">${head(st)}</div>
-          <div class="pstory-actions">
-            <button type="button" class="mini-btn rec" data-go="p-voix" data-p='{"invite":1,"story":"${st.id}"}'>${icon(ICONS.famille, 16)}Demander</button>
-            ${canRec ? `<button type="button" class="mini-btn" data-go="p-studio" data-p='{"id":"${st.id}"}'>${icon(ICONS.mic, 16)}L’enregistrer moi-même</button>` : ''}
-          </div>
-        </div>`).join('')}</div>` : ''}
+      ${WORLD_ORDER.filter((w) => todo.some((x) => x.world === w)).map((w) => `
+        <h3 class="world-title"><span class="world-ico">${animalSVG(WORLDS[w].animal, { size: 34 })}</span>${WORLDS[w].label} <span class="muted">(${todo.filter((x) => x.world === w).length})</span></h3>
+        <div class="pstory-grid">${todo.filter((x) => x.world === w).map((st) => `
+          <div class="pstory todo">
+            <div class="pstory-top">${head(st)}</div>
+            <div class="pstory-actions">
+              <button type="button" class="mini-btn rec" data-go="p-voix" data-p='{"invite":1,"story":"${st.id}"}'>${icon(ICONS.famille, 16)}Demander</button>
+              ${canRec ? `<button type="button" class="mini-btn" data-go="p-studio" data-p='{"id":"${st.id}"}'>${icon(ICONS.mic, 16)}L’enregistrer moi-même</button>` : ''}
+            </div>
+          </div>`).join('')}</div>`).join('')}` : ''}
       ${(s.customStories || []).length ? `<h2 class="sec-title">Sons importés</h2>
       <div class="pstory-grid">${s.customStories.map((st) => `
         <div class="pstory fam"><div class="pstory-top"><div class="thumb sm" style="background:${st.bg || '#FFE0CC'}">${animalSVG(st.animal || 'hibou', { size: 72 })}</div>
@@ -412,7 +415,7 @@ ctx.screens['p-sounds'] = {
     const so = ctx.s.sound;
     const playing = ambiencePlaying();
     const body = `
-      <div class="sound-grid" role="radiogroup" aria-label="Son">${Object.entries(SOUNDS).map(([id, x]) => `
+      <div class="sound-grid" role="radiogroup" aria-label="Son">${Object.entries(SOUNDS).filter(([, x]) => !x.story).map(([id, x]) => `
         <button type="button" role="radio" aria-checked="${so.type === id}" class="sound-card ${so.type === id ? 'sel' : ''}" data-act="so-type" data-v="${id}">${icon(id === 'aucun' ? ICONS.close : (x.music ? ICONS.music : ICONS.sound), 30)}<span>${x.label}</span></button>`).join('')}</div>
       <div class="card">
         <div class="card-row"><strong>Volume</strong><strong class="h2">${so.vol} %</strong></div>

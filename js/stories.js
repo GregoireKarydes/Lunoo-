@@ -1,3 +1,8 @@
+import { STORIES_MER } from './stories-mer.js';
+import { STORIES_FERME } from './stories-ferme.js';
+import { STORIES_SAVANE } from './stories-savane.js';
+import { STORIES_FROID } from './stories-froid.js';
+import { STORIES_CIEL } from './stories-ciel.js';
 // Les histoires de Lunoo : des textes originaux, écrits pour être lus à voix haute par un proche.
 //
 // Univers commun : le pays de Lunoo et sa troupe d'amis, qu'on retrouve d'une histoire à l'autre :
@@ -16,7 +21,7 @@
 // (index de page -> ambiance, en fondu). fx = bruitage joué au début d'une page
 // (index de page -> nom du bruitage, voir sound.js).
 
-export const BUILTIN_STORIES = [
+const BASE_STORIES = [
   // ---------------- Courtes ----------------
   {
     id: 'bisou-lune',
@@ -352,6 +357,18 @@ export const BUILTIN_STORIES = [
     ],
   },
 ];
+
+// Coin du pays de chacune des 16 premières histoires.
+const BASE_WORLDS = {
+  'bisou-lune': 'ciel', 'doudou-pompon': 'bois', 'bulle-plouf': 'bois', 'ronron-moustache': 'ferme',
+  'cabane-caramel': 'bois', 'lucioles-rainette': 'bois', 'etoiles-rico': 'ferme', 'nuages-nuage': 'bois',
+  'bassin-brindille': 'bois', 'feu-biscuit': 'bois', 'train-nuage': 'ciel', 'aurore-flocon': 'banquise',
+  'bateau-plouf': 'mer', 'foret-hulotte': 'bois', 'etoile-noisette': 'bois', 'voyage-hulotte': 'ciel',
+};
+
+// Les 50 histoires, rangées par coin du pays de Lunoo.
+export const BUILTIN_STORIES = BASE_STORIES.map((st) => ({ ...st, world: BASE_WORLDS[st.id] || 'bois' }))
+  .concat(STORIES_MER, STORIES_FERME, STORIES_SAVANE, STORIES_FROID, STORIES_CIEL);
 
 // Anciennes histoires (avant la version 1.19) : leurs textes ont été réécrits.
 // Les voix déjà enregistrées dessus restent jouables, sous leur ancien titre.
