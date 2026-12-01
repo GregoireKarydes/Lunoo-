@@ -126,12 +126,6 @@ function clockHome() {
         ${waiting ? '' : nextBtn(cur, next)}
         ${!waiting && info.asleep ? nightHoldBtn(cur) : ''}
         ${!waiting && cur.type === 'histoire' ? storiesHoldBtn() : ''}
-        <div class="ch-next">
-          <span class="ch-next-ico" style="background:${next.info.bg}">${animalSVG(next.info.animal, { size: 56, asleep: !!next.info.asleep })}</span>
-          <div class="grow"><span class="ch-next-label">Ensuite : ${esc(next.info.label)}</span>
-            <div class="ch-bar" aria-label="Temps avant le prochain moment"><span style="width:${Math.round(progress * 100)}%"></span></div></div>
-          <span class="ch-next-time">${next.time}</span>
-        </div>
       </div>
     </div>
     <ol class="day-strip" aria-label="Ma journée">
