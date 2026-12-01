@@ -1546,3 +1546,5 @@ select.input { padding: 0 12px; }
 .lp-msg .pair { justify-content: center; flex-wrap: wrap; }
 .lp-bar .lp-sound { min-height: 48px; }
 .lp-bar .lp-sound[hidden] { display: none; }
+/* Étape obligatoire (1.29) */
+.ck-must { display: inline-block; background: #FDE7B0; color: #7A5200; font-weight: 800; font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-right: 6px; vertical-align: 1px; }

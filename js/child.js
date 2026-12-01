@@ -95,7 +95,9 @@ function rewardBtn(cur) {
 
 // Bouton « Étape suivante » (réglé pour chaque moment dans l'espace parent).
 function nextBtn(cur, next) {
-  if (!canNext(cur) || !next || cur.info.asleep) return '';
+  // Étape obligatoire sans bouton « C'est fait ! » : il faut bien un bouton pour la valider.
+  const mustValidate = cur.must && !(ctx.s.rewards && ctx.s.rewards.on && canDo(cur));
+  if ((!canNext(cur) && !mustValidate) || !next || cur.info.asleep) return '';
   return `<button type="button" class="next-btn" data-act="child-next" data-v="${esc(next.id)}">${icon(ICONS.next, 30)}${esc(nextLabel(cur.type))}</button>`;
 }
 ctx.actions['child-next'] = (b) => {
@@ -139,7 +141,8 @@ function clockHome() {
     <ol class="day-strip" aria-label="Ma journée">
       ${today.map((sl) => {
         const early = nowT < today[0].min;
-        const st = (sl === cur || (early && sl.type === 'dodo')) ? 'now' : (!early && sl.min < nowT ? 'past' : '');
+        // « Passé » seulement avant le moment affiché (une étape obligatoire en cours retient les suivantes).
+        const st = (sl === cur || (early && sl.type === 'dodo')) ? 'now' : (!early && today.indexOf(sl) < today.indexOf(cur) ? 'past' : '');
         const star = doneTodayFor(sl) ? '<span class="ds-star" aria-label="fait">★</span>' : '';
         const jump = sl.type !== 'reveil' && st !== 'now' ? `data-jump="${esc(sl.id)}"` : '';
         return `<li class="ds ${st} ${star ? 'done' : ''}" ${jump} style="background:${sl.info.bg};${sl.info.dark ? 'color:#FBF6EE' : ''}">${star}${icon(ICONS[sl.info.icon] || ICONS.clock, 28)}<span class="sr-only">${esc(sl.info.label)} ${sl.time}</span></li>`;

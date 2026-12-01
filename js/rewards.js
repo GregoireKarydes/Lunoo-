@@ -5,6 +5,7 @@ import { ctx, esc, go, save } from './ctx.js';
 import { ICONS, momentAnimal } from './data.js';
 import { animalSVG, icon, sceneFor } from './animal.js';
 import { fanfare, startBed, stopBed } from './sound.js';
+import { currentSlot, setOverride } from './clock.js';
 
 // Moments qu'un enfant peut « faire » et valider lui-même.
 export const REWARDABLE = ['habiller', 'manger', 'douche', 'bain', 'dents', 'ecole', 'creche', 'nounou', 'sortie', 'calme', 'perso'];
@@ -81,6 +82,15 @@ function markDone(slotId) {
   r.done[k][slotId] = new Date().toTimeString().slice(0, 5);
   // On ne garde que deux semaines.
   Object.keys(r.done).sort().slice(0, -14).forEach((old) => delete r.done[old]);
+  // Étape obligatoire faite : on passe tout de suite à la suivante (la journée avance au rythme des étapes).
+  if (ctx.s.clock && ctx.s.clock.on) {
+    const cs = currentSlot(ctx.s);
+    const sl = cs.today.find((x) => x.id === slotId);
+    if (sl && sl.must && cs.cur.id === slotId && cs.next && cs.today.indexOf(cs.next) > cs.idx) {
+      setOverride(ctx.s, cs.next.id);
+      ctx.s.clock.reach = { day: k, id: cs.next.id };
+    }
+  }
   save();
 }
 

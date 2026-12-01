@@ -2,7 +2,7 @@
 import { ctx, esc, go, render, save, uid, fmtDur, sleepCheck, nextStep, launchNight, endNight, toMin, fromMin, awakeState } from './ctx.js';
 import { checkInbox, inboxCount, videoInbox } from './voix.js';
 import { openVideoLaunch, ludoReady, ludoOn, rescueVideos, rescueStories } from './ludo.js';
-import { daySlots, currentSlot, setOverride, moveSlot } from './clock.js';
+import { daySlots, currentSlot, setOverride, moveSlot, unclearStep } from './clock.js';
 import { editMoment } from './moment-edit.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER, sleepAnimal } from './data.js';
 import { animalSVG, icon } from './animal.js';
@@ -195,6 +195,7 @@ function doneList(s, clock) {
 ctx.actions['undo-done'] = (b) => {
   const r = ctx.s.rewards, k = dayKey();
   if (r && r.done[k]) { delete r.done[k][b.dataset.v]; if (!Object.keys(r.done[k]).length) delete r.done[k]; }
+  unclearStep(ctx.s, b.dataset.v); // une étape obligatoire redevient à faire
   save(); render();
 };
 ctx.actions['ov-next'] = (b) => { setOverride(ctx.s, b.dataset.v); save(); go('home'); };
@@ -600,7 +601,7 @@ ctx.screens['p-clock'] = {
         : sl.fixed === 'nap' ? `<button type="button" class="ck-name" data-act="ck-edit" data-id="nap"><strong>${esc(info.label)}</strong>${icon(ICONS.edit, 16)}</button><span class="muted small">${fmtDur(sc.nap.dur)} · voir plus bas</span>`
         : locked ? `<strong>Après la sieste : ${info.label}</strong><span class="muted small">Ajoutez un moment juste après la sieste pour changer</span>`
         : `<button type="button" class="ck-name" data-act="ck-edit" data-id="${esc(sl.id)}"><strong>${esc(info.label)}</strong>${icon(ICONS.edit, 16)}</button>
-          <span class="muted small ck-say">${esc(info.say)}</span>`;
+          <span class="muted small ck-say">${sl.must ? '<span class="ck-must">Obligatoire</span>' : ''}${esc(info.say)}</span>`;
       const name = sl.fixed === 'nap' ? 'Sieste' : info.label;
       return `<div class="ck-row ${sl.id === cur.id ? 'now' : ''}" data-row="${esc(sl.id)}">
         ${sl.fixed === 'wake' || locked ? '<span class="drag-handle off" aria-hidden="true"></span>' : grip(sl, name)}
@@ -687,7 +688,7 @@ ctx.actions['ck-add'] = async (b) => {
   toast(`« ${slotLabel(sl)} » ajouté à ${fromMin(m)} : glissez-le à sa place ou réglez l’heure avec − et +`);
 };
 const slotLabel = (sl) => (sl.label || (CLOCK_TYPES[sl.type] || CLOCK_TYPES.jeu).label);
-const OVERRIDES = ['label', 'say', 'icon', 'animal', 'bg', 'done', 'next'];
+const OVERRIDES = ['label', 'say', 'icon', 'animal', 'bg', 'done', 'next', 'must'];
 ctx.actions['ck-edit'] = async (b) => {
   // Réveil et sieste : leurs personnalisations sont gardées à part (leurs heures se règlent plus bas).
   if (b.dataset.id === 'wake' || b.dataset.id === 'nap') {

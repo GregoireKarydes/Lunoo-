@@ -3,6 +3,31 @@ import { slotInfo } from './data.js';
 
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+const dayStamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// ---------- Étapes obligatoires ----------
+// Un moment marqué « obligatoire » (sl.must) doit être validé avant que l'écran passe aux suivants :
+// bouton « C'est fait ! », « Étape suivante », ou un grand qui passe à la suite. Exemple : bain, puis habits,
+// puis repas : « Manger » n'apparaît pas tant que le bain et les habits ne sont pas faits.
+// Le moment de dormir (dodo, sieste) n'est jamais bloqué.
+function stepOk(s, sl, k) {
+  if (!sl.must) return true;
+  const c = s.clock.cleared;
+  if (c && c.day === k && c.ids.indexOf(sl.id) >= 0) return true;
+  const r = s.rewards && s.rewards.done && s.rewards.done[k];
+  return !!(r && r[sl.id]);
+}
+/** Valide une étape obligatoire pour aujourd'hui. */
+export function clearStep(s, id, now = new Date()) {
+  const k = dayStamp(now);
+  if (!s.clock.cleared || s.clock.cleared.day !== k) s.clock.cleared = { day: k, ids: [] };
+  if (s.clock.cleared.ids.indexOf(id) < 0) s.clock.cleared.ids.push(id);
+}
+/** Annule la validation (le parent a annulé « C'est fait ! »). */
+export function unclearStep(s, id, now = new Date()) {
+  const c = s.clock.cleared;
+  if (c && c.day === dayStamp(now)) c.ids = c.ids.filter((x) => x !== id);
+}
 
 /** Créneaux d'une journée donnée, triés : réveil (selon semaine / week-end), sieste, et ceux du parent. */
 export function daySlots(s, date = new Date()) {
@@ -71,6 +96,20 @@ export function currentSlot(s, now = new Date()) {
       return { cur: today[oi], next: nx, today, idx: oi, progress: p, minutesLeft: Math.round((ov.until - now.getTime()) / 60000), override: true };
     }
   }
+  // Étapes obligatoires : on reste sur la première non validée ; après une étape validée, on peut aussi être
+  // passé en avance à la suivante (reach), sans attendre son heure.
+  if (idx >= 0) {
+    const k = dayStamp(now);
+    const reach = s.clock.reach && s.clock.reach.day === k ? today.findIndex((x) => x.id === s.clock.reach.id) : -1;
+    let ci = Math.max(idx, reach);
+    if (!today[ci].info.asleep) for (let j = 0; j < ci; j++) if (!stepOk(s, today[j], k)) { ci = j; break; }
+    if (ci !== idx) {
+      const c = today[ci];
+      let nx = today[ci + 1];
+      if (!nx) { const tom = new Date(now); tom.setDate(now.getDate() + 1); nx = daySlots(s, tom)[0]; }
+      return { cur: c, next: nx, today, idx: ci, progress: ci < idx ? 1 : 0, minutesLeft: Math.max(5, (ci + 1 < today.length ? today[ci + 1].min : 1440) - t), held: ci < idx };
+    }
+  }
   const progress = Math.max(0, Math.min(1, (t - start) / Math.max(1, nextStart - start)));
   return { cur, next, today, idx, progress, minutesLeft: nextStart - t };
 }
@@ -79,6 +118,14 @@ export function currentSlot(s, now = new Date()) {
 export function setOverride(s, slotId, now = new Date()) {
   if (s.clock.override) delete s.clock.override;
   const nat = currentSlot(s, now);
+  // Passer en avant par-dessus une étape obligatoire la valide (c'est un grand, ou le bouton « Étape suivante »),
+  // et l'écran reste ensuite sur le moment choisi, sans revenir en arrière.
+  const ti = nat.today.findIndex((x) => x.id === slotId);
+  if (nat.idx >= 0 && ti > nat.idx) {
+    let skipped = false;
+    for (let j = 0; j < ti; j++) if (nat.today[j].must) { clearStep(s, nat.today[j].id, now); if (j >= nat.idx) skipped = true; }
+    if (skipped) s.clock.reach = { day: dayStamp(now), id: slotId };
+  }
   const until = now.getTime() + Math.max(5, Math.min(60, nat.minutesLeft)) * 60000;
   s.clock.override = { id: slotId, at: now.getTime(), until };
 }

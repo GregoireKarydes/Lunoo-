@@ -5,7 +5,7 @@ import { ANIMALS, CLOCK_TYPES, ICONS, PICTOS, MOMENT_COLORS, GARDE_TYPES, slotIn
 import { animalSVG, icon } from './animal.js';
 import { REWARDABLE, canNext, nextLabel } from './rewards.js';
 
-const KEYS = ['label', 'say', 'icon', 'animal', 'bg', 'done', 'next'];
+const KEYS = ['label', 'say', 'icon', 'animal', 'bg', 'done', 'next', 'must'];
 const PICTO_NAMES = {
   sun: 'Soleil', habiller: 'Habits', manger: 'Repas', douche: 'Douche', bain: 'Bain', dents: 'Brosse à dents', jeu: 'Jeu', ecole: 'Cartable',
   creche: 'Cubes', nounou: 'Maison de nounou', sortie: 'Arbre', calme: 'Calme', histoire: 'Livre', nuit: 'Lune', music: 'Musique', star: 'Étoile',
@@ -57,7 +57,9 @@ export function editMoment(slot, { isNew = false, canDelete = false } = {}) {
         <div class="row-setting"><div class="row-text"><span class="row-title">Bouton « C’est fait ! »</span><span class="row-desc">${childName} peut toucher le bouton quand c’est fini</span></div>
           <button type="button" class="switch ${canDone() ? 'on' : ''}" role="switch" aria-checked="${canDone()}" aria-label="Bouton C’est fait" data-me="done"><span></span></button></div>
         <div class="row-setting"><div class="row-text"><span class="row-title">Bouton « ${esc(nextLabel(d.type))} »</span><span class="row-desc">Un toucher passe tout de suite au moment suivant (sans attendre l’heure)</span></div>
-          <button type="button" class="switch ${canNext(d) ? 'on' : ''}" role="switch" aria-checked="${canNext(d)}" aria-label="Bouton étape suivante" data-me="next"><span></span></button></div>`}
+          <button type="button" class="switch ${canNext(d) ? 'on' : ''}" role="switch" aria-checked="${canNext(d)}" aria-label="Bouton étape suivante" data-me="next"><span></span></button></div>
+        <div class="row-setting"><div class="row-text"><span class="row-title">Étape obligatoire</span><span class="row-desc">L’écran reste sur ce moment tant qu’il n’est pas fait (bouton « C’est fait ! » ou « Étape suivante », ou un grand). Les moments suivants attendent, même si leur heure est passée.</span></div>
+          <button type="button" class="switch ${d.must ? 'on' : ''}" role="switch" aria-checked="${!!d.must}" aria-label="Étape obligatoire" data-me="must"><span></span></button></div>`}
         <div class="modal-actions me-actions">
           ${canDelete ? `<button type="button" class="link-btn danger-txt" data-me="delete">${icon(ICONS.trash, 18)}Supprimer</button>` : ''}
           ${!isNew && !perso && KEYS.some((k) => d[k] !== undefined && d[k] !== '') ? '<button type="button" class="link-btn" data-me="reset">Revenir à l’original</button>' : ''}
@@ -105,6 +107,7 @@ export function editMoment(slot, { isNew = false, canDelete = false } = {}) {
       if (k === 'reset') { KEYS.forEach((x) => delete d[x]); return redraw(); }
       if (k === 'done') d.done = !canDone();
       else if (k === 'next') d.next = !canNext(d);
+      else if (k === 'must') d.must = !d.must;
       else d[k] = b.dataset.v;
       // L'animal proposé par défaut n'est pas enregistré comme un choix.
       if (k === 'animal' && d.animal === momentAnimal(d.type)) delete d.animal;
@@ -119,6 +122,7 @@ export function editMoment(slot, { isNew = false, canDelete = false } = {}) {
       KEYS.forEach((x) => { if (d[x] === '' || d[x] === undefined) delete d[x]; });
       if (d.done === REWARDABLE.includes(d.type)) delete d.done;
       if (d.next === (d.type === 'reveil')) delete d.next;
+      if (!d.must) delete d.must;
       done(d);
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(null); });

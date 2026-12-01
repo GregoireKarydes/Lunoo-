@@ -220,3 +220,12 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   (vide le cache hors ligne, garde les réglages et les voix).
 - **1.28.2** : les vidéos démarrent tout de suite, sans le son (seule façon pour qu'un iPad les lance seul), puis le
   son est remis automatiquement. Si l'iPad le refuse, « Mettre le son » : un toucher sur la vidéo suffit, une seule fois.
+
+## Version 1.29 — Étapes obligatoires
+
+- Chaque moment de La journée peut être rendu **obligatoire** (Touchez son nom › « Étape obligatoire ») : l'écran
+  reste dessus tant qu'il n'est pas fait (« C'est fait ! », « Étape suivante », ou un grand qui passe à la suite),
+  même si l'heure des suivants est passée. Exemple : bain, puis habits, puis repas. Une fois fait, on passe tout de
+  suite à l'étape suivante, sans attendre son heure. Le moment de dormir n'est jamais retenu.
+- Une étape obligatoire sans bouton « C'est fait ! » affiche « Étape suivante » pour pouvoir la valider.
+  Annuler « C'est fait » dans l'Accueil parent la remet à faire.
