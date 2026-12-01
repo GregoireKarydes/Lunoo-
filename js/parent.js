@@ -555,8 +555,8 @@ ctx.screens['p-clock'] = {
       else if (sl.fixed === 'nap') timeCtl = `<div class="pair"><button type="button" class="round sm" data-act="time" data-k="nap.start" data-d="-15" aria-label="Sieste plus tôt">−</button><span class="ck-time">${sc.nap.start}</span><button type="button" class="round sm" data-act="time" data-k="nap.start" data-d="15" aria-label="Sieste plus tard">+</button></div>`;
       else if (locked) timeCtl = `<div class="pair"><span class="ck-time">${sl.time}</span></div>`;
       else timeCtl = `<div class="pair"><button type="button" class="round sm" data-act="ck-time" data-id="${sl.id}" data-d="-15" aria-label="Plus tôt">−</button><span class="ck-time">${sl.time}</span><button type="button" class="round sm" data-act="ck-time" data-id="${sl.id}" data-d="15" aria-label="Plus tard">+</button></div>`;
-      const label = sl.fixed === 'wake' ? `<strong>Réveil</strong><span class="muted small">Week-end : ${sc.wakeWeekend} · voir plus bas</span>`
-        : sl.fixed === 'nap' ? `<strong>Sieste</strong><span class="muted small">${fmtDur(sc.nap.dur)} · voir plus bas</span>`
+      const label = sl.fixed === 'wake' ? `<button type="button" class="ck-name" data-act="ck-edit" data-id="wake"><strong>${esc(info.label)}</strong>${icon(ICONS.edit, 16)}</button><span class="muted small">Week-end : ${sc.wakeWeekend} · voir plus bas</span>`
+        : sl.fixed === 'nap' ? `<button type="button" class="ck-name" data-act="ck-edit" data-id="nap"><strong>${esc(info.label)}</strong>${icon(ICONS.edit, 16)}</button><span class="muted small">${fmtDur(sc.nap.dur)} · voir plus bas</span>`
         : locked ? `<strong>Après la sieste : ${info.label}</strong><span class="muted small">Ajoutez un moment juste après la sieste pour changer</span>`
         : `<button type="button" class="ck-name" data-act="ck-edit" data-id="${esc(sl.id)}"><strong>${esc(info.label)}</strong>${icon(ICONS.edit, 16)}</button>
           <span class="muted small ck-say">${esc(info.say)}</span>`;
@@ -646,8 +646,18 @@ ctx.actions['ck-add'] = async (b) => {
   toast(`« ${slotLabel(sl)} » ajouté à ${fromMin(m)} : glissez-le à sa place ou réglez l’heure avec − et +`);
 };
 const slotLabel = (sl) => (sl.label || (CLOCK_TYPES[sl.type] || CLOCK_TYPES.jeu).label);
-const OVERRIDES = ['label', 'say', 'icon', 'animal', 'bg', 'done'];
+const OVERRIDES = ['label', 'say', 'icon', 'animal', 'bg', 'done', 'next'];
 ctx.actions['ck-edit'] = async (b) => {
+  // Réveil et sieste : leurs personnalisations sont gardées à part (leurs heures se règlent plus bas).
+  if (b.dataset.id === 'wake' || b.dataset.id === 'nap') {
+    const id = b.dataset.id, ck = ctx.s.clock;
+    ck.fixedEdit = ck.fixedEdit || {};
+    const r = await editMoment({ ...(ck.fixedEdit[id] || {}), id, type: id === 'wake' ? 'reveil' : 'sieste' });
+    if (!r || r === 'delete') return;
+    const keep = {}; OVERRIDES.forEach((k) => { if (r[k] !== undefined) keep[k] = r[k]; });
+    ck.fixedEdit[id] = keep;
+    save(); render(); return;
+  }
   const sl = ctx.s.clock.slots.find((x) => x.id === b.dataset.id); if (!sl) return;
   const r = await editMoment({ ...sl }, { canDelete: true });
   if (!r) return;

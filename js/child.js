@@ -1,12 +1,12 @@
 // Écrans de l'enfant : accueil, choix des histoires, lecture, moments, nuit, réveil.
-import { ctx, esc, go, render, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake } from './ctx.js';
+import { ctx, esc, go, render, save, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake } from './ctx.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, sleepAnimal, storyLength, DONE_SAY, momentTalk, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
 import { playable, findItem, playStory } from './narrator.js';
-import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted } from './sound.js';
-import { currentSlot } from './clock.js';
-import { canDo, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
+import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime } from './sound.js';
+import { currentSlot, setOverride } from './clock.js';
+import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
 
 const pal = () => PALETTES[ctx.s.child.color] || PALETTES.corail;
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -87,6 +87,18 @@ function rewardBtn(cur) {
   return `<button type="button" class="done-btn" data-act="child-done" data-type="${cur.type}" data-slot="${esc(cur.id)}" data-animal="${esc(cur.info.animal)}">${icon(ICONS.check, 34)}${esc(cur.type === 'perso' || cur.say ? "C'est fait !" : buttonLabel(cur.type))}</button>`;
 }
 
+// Bouton « Étape suivante » (réglé pour chaque moment dans l'espace parent).
+function nextBtn(cur, next) {
+  if (!canNext(cur) || !next || cur.info.asleep) return '';
+  return `<button type="button" class="next-btn" data-act="child-next" data-v="${esc(next.id)}">${icon(ICONS.next, 30)}${esc(nextLabel(cur.type))}</button>`;
+}
+ctx.actions['child-next'] = (b) => {
+  setOverride(ctx.s, b.dataset.v);
+  try { chime(); } catch (e) { /* pas de son */ }
+  save();
+  render();
+};
+
 const hhmm = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 let handTimer = null;
 function clockHome() {
@@ -111,6 +123,7 @@ function clockHome() {
       <div class="ch-side">
         <div class="ch-sayrow"><div class="ch-clock"><span class="ch-digital" id="ch-digital">${hhmm()}</span></div><span class="ch-say">${esc(info.say)}${waiting ? '<small>En attendant : temps libre</small>' : ''}</span></div>
         ${waiting ? '' : rewardBtn(cur)}
+        ${waiting ? '' : nextBtn(cur, next)}
         ${!waiting && info.asleep ? nightHoldBtn(cur) : ''}
         ${!waiting && cur.type === 'histoire' ? storiesHoldBtn() : ''}
         <div class="ch-next">

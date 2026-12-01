@@ -17,6 +17,14 @@ const BUTTON = {
 };
 export const buttonLabel = (type) => BUTTON[type] || "C'est fait !";
 
+/**
+ * Bouton « Étape suivante » : un toucher passe tout de suite au moment suivant (ex. « Je suis debout ! » au réveil).
+ * Activé par défaut au réveil seulement ; le parent l'active ou le retire pour chaque moment.
+ */
+export const canNext = (sl) => (sl.next === undefined ? sl.type === 'reveil' : !!sl.next);
+const NEXT_BTN = { reveil: 'Je suis debout !' };
+export const nextLabel = (type) => NEXT_BTN[type] || 'Étape suivante';
+
 // Phrases écrites pour convenir à une fille comme à un garçon (pas d'accord au féminin ou au masculin).
 const PHRASES = {
   dents: [

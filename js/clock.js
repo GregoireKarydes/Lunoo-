@@ -7,8 +7,10 @@ const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 /** Créneaux d'une journée donnée, triés : réveil (selon semaine / week-end), sieste, et ceux du parent. */
 export function daySlots(s, date = new Date()) {
   const wake = isWeekend(date) ? s.schedule.wakeWeekend : s.schedule.wakeWeek;
-  const list = [{ id: 'wake', type: 'reveil', time: wake, fixed: 'wake' }];
-  if (s.schedule.nap.on) list.push({ id: 'nap', type: 'sieste', time: s.schedule.nap.start, fixed: 'nap' });
+  // Le réveil et la sieste sont réglés ailleurs (heures), mais on peut aussi les personnaliser (animal, boutons…).
+  const fx = (s.clock && s.clock.fixedEdit) || {};
+  const list = [{ ...(fx.wake || {}), id: 'wake', type: 'reveil', time: wake, fixed: 'wake' }];
+  if (s.schedule.nap.on) list.push({ ...(fx.nap || {}), id: 'nap', type: 'sieste', time: s.schedule.nap.start, fixed: 'nap' });
   // Le week-end, si le réveil est plus tard, les moments du matin sont décalés d'autant.
   const delta = toMin(wake) - toMin(s.schedule.wakeWeek);
   const fmt = (m) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
