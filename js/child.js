@@ -6,7 +6,7 @@ import { parentCorner } from './ui.js';
 import { playable, findItem, playStory, randomItems } from './narrator.js';
 import { renderCard } from './cards.js';
 import { ludoReady } from './ludo.js';
-import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime } from './sound.js';
+import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
 
@@ -349,6 +349,10 @@ ctx.screens.player = {
       },
       onEnd: () => afterStory(p.i, chosen),
     }).then((ctl) => { player = ctl; });
+    // Les sons de l'histoire suivante (ambiance surtout) sont préparés pendant celle-ci : sur un vieil iPad,
+    // les décoder prend plusieurs secondes, et l'histoire suivante démarrait sans son ambiance.
+    const nx = findItem(ctx.s, chosen[p.i + 1]);
+    if (nx) setTimeout(() => { if (curPlay && curPlay.story === story) preloadSounds(storySoundNames(nx), 60000); }, 12000);
     if (ctx.ritual) el.querySelector('.player').classList.add('fading');
   },
   unmount() { if (player) player.stop(); player = null; curPlay = null; },

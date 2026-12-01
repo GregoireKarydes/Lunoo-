@@ -157,7 +157,8 @@ function loadFile(n) {
         }
         return buf;
       })
-      .catch(() => null);
+      // Échec (mémoire d'un vieil iPad, réseau) : on pourra réessayer plus tard.
+      .catch(() => { delete fileLoading[n]; return null; });
   }
   return fileLoading[n];
 }
@@ -185,7 +186,8 @@ function playFile(ac, name, out, loop) {
 
 function build(type, ac, ch) {
   const file = playFile(ac, 'amb-' + type, ch.out, true);
-  if (file) { ch.nodes.push(file); return; }
+  ch.type = type;
+  if (file) { ch.nodes.push(file); ch.file = true; return; }
   if (soundList === null || hasFile('amb-' + type)) loadList().then(() => { if (hasFile('amb-' + type)) loadFile('amb-' + type); }); // prêt pour la prochaine fois
   const out = ch.out;
   if (type === 'blanc') {
@@ -431,6 +433,8 @@ export function duckBed(on) {
   g.linearRampToValueAtTime(on ? bedLevel * UNDER : bedLevel, t + dur);
   if (bed.dip) { const d = bed.dip.gain; d.cancelScheduledValues(t); d.setValueAtTime(d.value, t); d.linearRampToValueAtTime(on ? -9 : 0, t + dur); }
 }
+/** L'ambiance de l'histoire tourne avec le son fabriqué alors que le vrai fichier est maintenant prêt. */
+export function bedCanUpgrade(type) { return !!bed && bed.type === type && !bed.file && !!fileBufs['amb-' + type]; }
 export function stopBed(fadeSec = 3) { const ch = bed; bed = null; stopChannel(ch, fadeSec); }
 export function bedPlaying() { return !!bed; }
 

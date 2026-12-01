@@ -4,7 +4,7 @@
 import { audio } from './store.js';
 import { decodeBlob, bufferPlayer, voiceElement } from './voice.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
-import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames } from './sound.js';
+import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames, bedCanUpgrade } from './sound.js';
 
 // Clé d'une page enregistrée. La version 'v0' garde l'ancien format (voix enregistrées avant les versions).
 export const recKey = (storyId, page, verId = 'v0') => (verId === 'v0' ? `rec:${storyId}:${page}` : `rec:${storyId}:${verId}:${page}`);
@@ -174,7 +174,8 @@ export async function playStory(item, settings, cb = {}) {
   const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
   // Joue une page de voix ; les bruitages placés au mot près partent au bon moment (même après une pause).
   // Par Web Audio (débloqué au toucher, joue ensuite tout seul) ; un élément <audio> seulement en secours.
-  const playBlob = (blob, marks, page, autoCards) => new Promise((resolve) => {
+  // pre : décodage déjà lancé pendant la page précédente (pas de trou entre deux pages sur un vieil iPad).
+  const playBlob = (blob, marks, page, autoCards, pre) => new Promise((resolve) => {
     let timers = [], tick = null; const fired = {};
     let spread = false;
     const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(tick); tick = null; };
@@ -199,13 +200,7 @@ export async function playStory(item, settings, cb = {}) {
       if (cb.onTime) tick = setInterval(() => { if (a.duration) cb.onTime(a.currentTime / a.duration); }, 250);
     };
     const done = () => { clear(); resolve(); };
-    decodeBlob(blob).then((buf) => {
-      if (stopped) return done();
-      const pl = bufferPlayer(buf, done);
-      pl.onplay = () => arm(pl); pl.onpause = clear;
-      current = pl;
-      if (!paused) pl.play();
-    }, () => {
+    const viaElement = () => {
       // Secours : format que Web Audio ne sait pas lire ici.
       if (stopped) return done();
       if (url) URL.revokeObjectURL(url);
@@ -218,7 +213,15 @@ export async function playStory(item, settings, cb = {}) {
       a.onended = done; a.onerror = done;
       // Refusé (rare) : on attend un peu avant de passer, plutôt que de sauter toute l'histoire d'un coup.
       a.play().catch(() => setTimeout(done, 800));
-    });
+    };
+    (pre || decodeBlob(blob)).then((buf) => {
+      if (!buf) return viaElement();
+      if (stopped) return done();
+      const pl = bufferPlayer(buf, done);
+      pl.onplay = () => arm(pl); pl.onpause = clear;
+      current = pl;
+      if (!paused) pl.play();
+    }, viaElement);
   });
 
   // Générique, bruitages et ambiance font partie de l'histoire : toujours là (sauf pour un son importé).
@@ -231,7 +234,15 @@ export async function playStory(item, settings, cb = {}) {
     // Les vrais sons (s'il y en a) sont chargés avant de commencer, sans jamais faire attendre longtemps.
     if (dressed) { try { await preloadSounds(storySoundNames(item), 3000); } catch (e) { /* sons générés */ } }
     if (stopped) return;
-    if (dressed) { try { duckBed(false); startBed(bedAt(item, from), cap); } catch (e) { /* son indisponible */ } }
+    if (dressed) {
+      const t0 = bedAt(item, from);
+      try { duckBed(false); startBed(t0, cap); } catch (e) { /* son indisponible */ }
+      // Le vrai son d'ambiance n'était pas encore prêt (vieil iPad lent à le décoder) : dès qu'il l'est, on passe
+      // du son fabriqué au vrai, en fondu, au lieu de garder une ambiance faible ou absente toute l'histoire.
+      preloadSounds(storySoundNames(item), 30000).then(() => {
+        if (!stopped && !paused && bedAt(item, curPage) === t0 && bedCanUpgrade(t0)) { try { startBed(t0, cap, 2.5); } catch (e) { /* rien */ } }
+      });
+    }
     // Générique Lunoo : l'enfant reconnaît qu'une histoire commence.
     if (intro) { let d = 0; try { d = jingle(cap); } catch (e) { d = 0; } await wait(Math.max(0, d - 1)); }
     if (stopped) return;
@@ -240,6 +251,10 @@ export async function playStory(item, settings, cb = {}) {
       if (blob && !stopped) { cb.onProgress && cb.onProgress(0, 1, 1); await playBlob(blob); }
     } else {
       const total = item.pageCount;
+      // Page suivante lue et décodée pendant que la page en cours joue.
+      const getB = (k) => Promise.resolve(item.getBlob ? item.getBlob(k) : audio.get(recKey(item.storyId, k, item.verId)));
+      const prep = (k) => { const bp = getB(k); return { k, blob: bp, buf: bp.then((b) => (b ? decodeBlob(b) : null)).catch(() => null) }; };
+      let pre = null;
       for (let i = from; i < to && !stopped; i++) {
         curPage = i;
         while (paused && !stopped) await wait(0.3); // en pause entre deux pages : on attend
@@ -256,13 +271,18 @@ export async function playStory(item, settings, cb = {}) {
         const fxName = dressed && !hasFx && item.fx && item.fx[i];
         if (fxName) { const d = fire(fxName); if (d) await wait(d * 0.7); }
         if (stopped) break;
-        const blob = item.getBlob ? await item.getBlob(i) : await audio.get(recKey(item.storyId, i, item.verId));
+        const p = pre && pre.k === i ? pre : prep(i);
+        const blob = await p.blob;
         if (stopped) break;
-        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks, i, hasImg ? 0 : nCards); current = null; if (dressed) duckBed(false); }
+        if (i + 1 < to) pre = prep(i + 1);
+        // L'ambiance reste basse d'une page à l'autre (sinon elle remonte puis retombe : on entend comme une coupure) ;
+        // elle ne remonte qu'à la fin de l'histoire.
+        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks, i, hasImg ? 0 : nCards, p.buf); current = null; }
         while (paused && !stopped) await wait(0.3);
-        if (!stopped && i < to - 1) await wait(1.1);
+        if (!stopped && i < to - 1) await wait(0.6);
       }
     }
+    if (dressed) duckBed(false);
     if (!stopped && intro && to >= item.pageCount) {
       stopBed(6);
       let d = 0;

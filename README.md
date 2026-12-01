@@ -239,3 +239,7 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   « Apprendre · Petits/Grands » sur chaque histoire.
 - Chaque histoire « Apprendre » dit ce qu'elle fait apprendre (« On apprend : les couleurs », « la table de 5 »…),
   dans l'invitation, chez le proche et dans « Je choisis » au lancement.
+- **1.30.1** : lecture plus fluide sur vieil iPad. La page suivante est préparée pendant la page en cours (plus de
+  trou entre deux pages), l'ambiance reste basse d'une page à l'autre au lieu de remonter puis retomber. Les sons de
+  l'histoire suivante sont préparés à l'avance ; si le vrai son d'ambiance n'est pas prêt au début, il remplace en
+  fondu le son fabriqué dès qu'il l'est ; un son qui n'a pas pu être chargé est réessayé plus tard.
