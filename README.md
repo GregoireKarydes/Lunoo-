@@ -218,3 +218,5 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   vide), paramètre `origin` exigé par YouTube, messages clairs pendant le chargement et quand rien ne démarre.
   Filet de sécurité au démarrage : si l'appli ne s'affiche pas en 8 s, l'erreur s'affiche avec un bouton « Réparer »
   (vide le cache hors ligne, garde les réglages et les voix).
+- **1.28.2** : les vidéos démarrent tout de suite, sans le son (seule façon pour qu'un iPad les lance seul), puis le
+  son est remis automatiquement. Si l'iPad le refuse, « Mettre le son » : un toucher sur la vidéo suffit, une seule fois.

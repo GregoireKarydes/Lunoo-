@@ -542,8 +542,47 @@ function setTitle() {
   const el = document.getElementById('lp-title'), v = findVideo(curVid());
   if (el) el.textContent = v ? v.title : '';
 }
+// Démarrage direct : la vidéo part sans le son (seule façon pour qu'un iPad la lance tout seul), puis on essaie
+// de remettre le son. Si l'iPad l'interdit (il met la vidéo en pause), on la relance sans le son et on propose
+// « Mettre le son » : un toucher sur la vidéo (ou sur ce bouton) suffit.
+function trySound() {
+  P.soundState = 'trying';
+  const yt = P.yt;
+  try { yt.unMute(); yt.setVolume(100); } catch (e) { /* ignoré */ }
+  clearTimeout(P.soundT);
+  P.soundT = setTimeout(() => {
+    if (!P || P.yt !== yt) return;
+    let st = -1, muted = true;
+    try { st = yt.getPlayerState(); muted = yt.isMuted(); } catch (e) { /* ignoré */ }
+    if (st === PS.PLAYING && !muted) { soundOn(); return; }
+    // Refusé : on repart sans le son.
+    try { yt.mute(); yt.playVideo(); } catch (e) { /* ignoré */ }
+    needSound();
+  }, 1200);
+}
+function soundOn() {
+  P.soundState = 'on';
+  const b = document.getElementById('lp-sound'); if (b) b.hidden = true;
+  setHint(''); if (P.playing) setShield(true);
+}
+function needSound() {
+  P.soundState = 'need';
+  setShield(false); // la vidéo doit pouvoir être touchée (bouton « son » de YouTube)
+  const b = document.getElementById('lp-sound'); if (b) b.hidden = false;
+  setHint('Touchez la vidéo pour mettre le son');
+}
+ctx.actions['lp-sound'] = () => {
+  if (!P || !P.yt) return;
+  try { P.yt.unMute(); P.yt.setVolume(100); P.yt.playVideo(); } catch (e) { /* ignoré */ }
+};
+
 function tick() {
   if (!P) return;
+  // Son remis par un toucher sur la vidéo : on remet le voile qui protège des liens YouTube.
+  if (P.soundState === 'need' && P.yt && P.yt.isMuted) {
+    let muted = true; try { muted = P.yt.isMuted(); } catch (e) { /* ignoré */ }
+    if (!muted && P.playing) soundOn();
+  }
   const t = document.getElementById('lp-time');
   if (P.mins && P.endAt) {
     const left = P.endAt - Date.now();
@@ -581,7 +620,9 @@ function onState(e) {
   const s = e.data;
   if (s === PS.PLAYING) {
     P.playing = true; P.everPlayed = true; P.errors = 0; P.userPaused = false;
-    clearTimeout(P.tapT); clearTimeout(P.stuckT); setHint(''); hideMessage(); setShield(true); startClock();
+    clearTimeout(P.tapT); clearTimeout(P.stuckT); setHint(P.soundState === 'need' ? 'Touchez la vidéo pour mettre le son' : ''); hideMessage(); startClock();
+    if (P.soundState === 'off') trySound();
+    else if (P.soundState !== 'need') setShield(true);
   } else if (s === PS.ENDED) {
     P.playing = false;
     nextIndex(); playCurrent();
@@ -608,7 +649,7 @@ function simpleFrame() {
   const box = document.getElementById('lp-yt');
   if (!box) return;
   const list = P.q.list.slice(P.idx).concat(P.q.list.slice(0, P.idx));
-  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${list[0]}?playsinline=1&rel=0&modestbranding=1&autoplay=1&loop=1&playlist=${list.join(',')}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Vidéo"></iframe>`;
+  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${list[0]}?playsinline=1&rel=0&modestbranding=1&autoplay=1&mute=1&loop=1&playlist=${list.join(',')}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Vidéo"></iframe>`;
   startClock();
 }
 
@@ -647,7 +688,7 @@ function finish() {
 }
 function cleanup() {
   if (!P) return;
-  clearInterval(P.timer); clearTimeout(P.tapT); clearTimeout(P.fadeT); clearTimeout(P.stuckT); clearTimeout(P.apiT);
+  clearInterval(P.timer); clearTimeout(P.soundT); clearTimeout(P.tapT); clearTimeout(P.fadeT); clearTimeout(P.stuckT); clearTimeout(P.apiT);
   if (P.yt && P.yt.destroy) { try { P.yt.destroy(); } catch (e) { /* ignoré */ } }
   P.yt = null;
   const box = document.getElementById('lp-yt'); if (box) box.innerHTML = '';
@@ -669,6 +710,7 @@ ctx.screens['ludo-play'] = {
       </div></div>
       <div class="lp-bar">
         <span class="lp-info"><strong id="lp-title"></strong><span id="lp-time" class="lp-time"></span></span>
+        <button type="button" class="btn primary lp-sound" data-act="lp-sound" id="lp-sound" hidden>${icon(ICONS.sound, 22)}Mettre le son</button>
         <button type="button" class="hold-btn" data-ludohold="pause" id="lp-pause">${icon(ICONS.pause, 22)}<span>Pause</span><i class="hold-bar"></i></button>
         <button type="button" class="hold-btn" data-ludohold="next">${icon(ICONS.next, 22)}<span>Vidéo suivante</span><i class="hold-bar"></i></button>
         <button type="button" class="hold-btn" data-ludohold="stop">${icon(ICONS.close, 22)}<span>Arrêter</span><i class="hold-bar"></i></button>
@@ -679,7 +721,7 @@ ctx.screens['ludo-play'] = {
   mount() {
     const plan = ctx.ludoPlan;
     if (!plan || !L().videos.length) { setTimeout(exit, 0); return; }
-    P = { q: buildQueue(plan), idx: 0, mins: plan.mins || 0, endAt: 0, errors: 0, playing: false, userPaused: false, yt: null, simple: false };
+    P = { soundState: 'off', q: buildQueue(plan), idx: 0, mins: plan.mins || 0, endAt: 0, errors: 0, playing: false, userPaused: false, yt: null, simple: false };
     P.timer = setInterval(tick, 1000);
     fitFrame(); setTimeout(fitFrame, 300);
     tick(); setTitle();
@@ -698,12 +740,12 @@ ctx.screens['ludo-play'] = {
         videoId: curVid(),
         width: '100%', height: '100%',
         // origin : YouTube exige désormais de savoir quel site affiche le lecteur (sinon « erreur 153 »).
-        playerVars: { playsinline: 1, autoplay: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1, controls: 1, origin: location.origin, widget_referrer: location.origin },
+        playerVars: { playsinline: 1, autoplay: 1, mute: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1, controls: 1, origin: location.origin, widget_referrer: location.origin },
         events: {
           onReady: (e) => {
             try { const f = e.target.getIframe && e.target.getIframe(); if (f) { f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); f.setAttribute('playsinline', ''); } } catch (err) { /* ignoré */ }
             setHint('');
-            try { e.target.setVolume(100); e.target.playVideo(); } catch (err) { /* ignoré */ }
+            try { e.target.mute(); e.target.playVideo(); } catch (err) { /* ignoré */ }
             waitTap();
           },
           onStateChange: onState,
