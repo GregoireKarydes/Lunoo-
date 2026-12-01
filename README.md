@@ -63,7 +63,8 @@ js/moment-edit.js personnaliser ou créer un moment
 js/store.js       IndexedDB, réglages, sauvegarde
 js/data.js        animaux, couleurs, moments
 js/stories.js     les 16 premières histoires, assemblage des 50, anciennes histoires
-js/stories-*.js   histoires par coin du pays : mer, ferme, savane, froid (montagnes et banquise), ciel
+js/stories-*.js   histoires par coin du pays : mer, ferme, savane, froid (montagnes et banquise), ciel, apprendre
+js/cards.js       images des histoires « Apprendre » (emoji, couleurs, formes, main, nombres, lettres, opérations)
 js/animal.js      dessins SVG
 js/sound.js       sons générés, ou vrais sons de assets/sons/ (voir assets/sons/README.md)
 js/narrator.js    lecture des histoires
@@ -185,3 +186,16 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   au calme (sur l'écran de l'enfant, jamais la nuit, pendant une histoire ni dans l'espace parent).
 - **Tablette › Code et sauvegarde** : numéro de version et bouton « Chercher une mise à jour » (installation immédiate).
 - À chaque mise en ligne, changer ensemble `VERSION` (sw.js) et `APP_VERSION` (js/update.js) ; le déploiement prévient s'ils diffèrent.
+
+## Version 1.27 — Apprendre
+
+- **24 histoires « Apprendre »**, lues par un proche comme les autres : 12 pour les petits (3–5 ans : doigts, couleurs,
+  formes, compter jusqu'à 10, fruits, légumes, cris des animaux, corps, contraires, anglais, espagnol, saisons) et
+  12 pour les grands (5–8 ans : voyelles, alphabet, additions, soustractions, tables de 2, 5 et 10, animaux en anglais,
+  couleurs et nombres en espagnol, jours de la semaine, compter jusqu'à 20).
+- **Des images à l'écran pendant la lecture** (dessinées par l'appli, sans fichier) : la première au début de la page,
+  les suivantes quand le conteur touche « Image suivante » au studio (sinon elles défilent toutes seules).
+  Aide à la prononciation des mots anglais et espagnols dans le studio.
+- **Séparées du coucher** : cachées le soir (au hasard, l'enfant choisit) ; affichables dans « Je choisis » avec un
+  avertissement (interactives et stimulantes).
+- **Moment « Apprendre »** dans La journée : bouton « Lancer « Apprendre » », filtres Petits / Grands, lecteur clair.

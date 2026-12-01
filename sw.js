@@ -1,6 +1,6 @@
 // Service worker : garde Lunoo disponible hors ligne.
 // Changez VERSION à chaque mise en ligne (et APP_VERSION dans js/update.js) pour que les tablettes récupèrent la nouvelle version.
-const VERSION = 'lunoo-v1.26.3';
+const VERSION = 'lunoo-v1.27.0';
 const FILES = [
   './',
   'index.html',
@@ -16,6 +16,8 @@ const FILES = [
   'js/stories-savane.js',
   'js/stories-froid.js',
   'js/stories-ciel.js',
+  'js/stories-apprendre.js',
+  'js/cards.js',
   'js/animal.js',
   'js/sound.js',
   'js/narrator.js',

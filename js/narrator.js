@@ -44,9 +44,11 @@ export function cleanMarks(m) {
   if (!m || typeof m !== 'object') return null;
   const out = {};
   Object.keys(m).forEach((k) => {
-    const l = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x && typeof x.fx === 'string' && /^[a-z]{2,20}$/.test(x.fx) && isFinite(x.t) && x.t >= 0 && x.t < 900)
-      .map((x) => ({ fx: x.fx, t: Math.round(x.t * 100) / 100 }));
-    if (l.length && /^\d{1,3}$/.test(k)) out[k] = l.slice(0, 8);
+    // Repères de bruitage { fx, t } et d'image { img, t } (histoires « Apprendre »).
+    const l = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x && isFinite(x.t) && x.t >= 0 && x.t < 900
+        && ((typeof x.fx === 'string' && /^[a-z]{2,20}$/.test(x.fx)) || (x.img === +x.img && x.img >= 0 && x.img < 20)))
+      .map((x) => (x.fx ? { fx: x.fx, t: Math.round(x.t * 100) / 100 } : { img: x.img, t: Math.round(x.t * 100) / 100 }));
+    if (l.length && /^\d{1,3}$/.test(k)) out[k] = l.slice(0, 16);
   });
   return Object.keys(out).length ? out : null;
 }
@@ -68,7 +70,8 @@ export function library(s) {
   const child = s.child;
   const out = BUILTIN_STORIES.map((st) => ({
     id: st.id, kind: 'builtin', world: st.world || 'bois', title: storyPage(st.title, child), animal: st.animal, bg: st.bg, amb: st.amb || null,
-    ambs: st.ambs || null, fx: st.fx || null, pages: st.pages, minutes: storyMinutes(st.pages), versions: versionsOf(s, st.id),
+    ambs: st.ambs || null, fx: st.fx || null, cards: st.cards || null, learn: !!st.learn, level: st.level || null,
+    pages: st.pages, minutes: storyMinutes(st.pages), versions: versionsOf(s, st.id),
   }));
   // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
   Object.keys(s.voices || {}).forEach((id) => {
@@ -80,36 +83,39 @@ export function library(s) {
   return out;
 }
 
-/** Ce que l'enfant peut écouter : une entrée par voix (une histoire racontée par Mamie, la même par Papa…). */
-export function playable(s) {
+/**
+ * Ce que l'enfant peut écouter : une entrée par voix (une histoire racontée par Mamie, la même par Papa…).
+ * pool : 'sleep' (par défaut : histoires pour s'endormir), 'learn' (histoires « Apprendre ») ou 'all'.
+ */
+export function playable(s, pool = 'sleep') {
   const items = [];
   library(s).forEach((st) => st.versions.forEach((v) => items.push({
     key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, world: st.world, title: st.title, animal: st.animal, bg: st.bg,
-    amb: st.amb, ambs: st.ambs, fx: st.fx, marks: v.marks || null, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
+    amb: st.amb, ambs: st.ambs, fx: st.fx, cards: st.cards, learn: st.learn, level: st.level, marks: v.marks || null, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
   })));
   (s.customStories || []).forEach((c) => items.push({ key: c.id, storyId: c.id, verId: null, kind: 'import', title: c.title, animal: c.animal || 'hibou', bg: c.bg || '#ECE7DD', amb: null, ambs: null, fx: null, minutes: c.minutes || null, pageCount: 1, voice: c.voice || 'Famille' }));
-  return items;
+  return pool === 'all' ? items : items.filter((x) => (pool === 'learn' ? !!x.learn : !x.learn));
 }
-export const findItem = (s, key) => playable(s).find((x) => x.key === key) || null;
+export const findItem = (s, key) => playable(s, 'all').find((x) => x.key === key) || null;
 /** Nombre d'histoires différentes qui ont au moins une voix. */
-export const recordedStoryCount = (s) => new Set(playable(s).map((x) => x.storyId)).size;
+export const recordedStoryCount = (s, pool = 'sleep') => new Set(playable(s, pool).map((x) => x.storyId)).size;
 
 /** Tirage au hasard : n entrées, en variant les histoires puis les voix. */
-export function randomItems(s, n) {
-  const all = playable(s);
+export function randomItems(s, n, pool = 'sleep') {
+  const all = playable(s, pool);
   if (!all.length) return [];
   const byStory = {};
   all.forEach((x) => { (byStory[x.storyId] = byStory[x.storyId] || []).push(x); });
   const nStories = Object.keys(byStory).length;
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   const out = [];
-  let pool = [];
+  let bag = [];
   let guard = 0;
   while (out.length < n && guard++ < 500) {
-    if (!pool.length) pool = shuffle(Object.keys(byStory));
-    const sid = pool.shift();
+    if (!bag.length) bag = shuffle(Object.keys(byStory));
+    const sid = bag.shift();
     // Jamais deux fois la même histoire d'affilée (s'il y a le choix).
-    if (out.length && out[out.length - 1].storyId === sid && nStories > 1) { pool.push(sid); continue; }
+    if (out.length && out[out.length - 1].storyId === sid && nStories > 1) { bag.push(sid); continue; }
     const vs = byStory[sid];
     out.push(vs[Math.floor(Math.random() * vs.length)]);
   }
@@ -119,8 +125,8 @@ export function randomItems(s, n) {
 /** Migre les voix et retire des derniers choix les histoires qui n'existent plus. Renvoie true si quelque chose a changé. */
 export function cleanStoryRefs(s) {
   let changed = migrateVoices(s);
-  const known = new Set(playable(s).map((x) => x.key));
-  ['soir', 'sieste'].forEach((k) => {
+  const known = new Set(playable(s, 'all').map((x) => x.key));
+  ['soir', 'sieste', 'free', 'learn'].forEach((k) => {
     const l = s.launch && s.launch[k];
     if (l && l.ids) { const ids = l.ids.filter((id) => known.has(id)); if (ids.length !== l.ids.length) { l.ids = ids; changed = true; } }
   });
@@ -168,17 +174,27 @@ export async function playStory(item, settings, cb = {}) {
   const wait = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
   // Joue une page de voix ; les bruitages placés au mot près partent au bon moment (même après une pause).
   // Par Web Audio (débloqué au toucher, joue ensuite tout seul) ; un élément <audio> seulement en secours.
-  const playBlob = (blob, marks) => new Promise((resolve) => {
+  const playBlob = (blob, marks, page, autoCards) => new Promise((resolve) => {
     let timers = [], tick = null; const fired = {};
+    let spread = false;
     const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(tick); tick = null; };
     clearMarks = clear;
     const arm = (a) => {
       clear();
+      // Images sans repère placé par le conteur : elles défilent régulièrement pendant la page.
+      if (autoCards > 1 && !spread && a.duration) {
+        spread = true; marks = (marks || []).slice();
+        for (let c = 1; c < autoCards; c++) marks.push({ img: c, t: (a.duration * c) / autoCards });
+      }
       (marks || []).forEach((m, k) => {
         if (fired[k]) return;
         const dt = (m.t - a.currentTime) * 1000;
         if (dt < -400) { fired[k] = true; return; }
-        timers.push(setTimeout(() => { if (!stopped && !fired[k] && !a.paused) { fired[k] = true; fire(m.fx); } }, Math.max(0, dt)));
+        timers.push(setTimeout(() => {
+          if (stopped || fired[k] || a.paused) return;
+          fired[k] = true;
+          if (m.img != null) { if (cb.onCard) cb.onCard(page, m.img); } else fire(m.fx);
+        }, Math.max(0, dt)));
       });
       if (cb.onTime) tick = setInterval(() => { if (a.duration) cb.onTime(a.currentTime / a.duration); }, 250);
     };
@@ -232,13 +248,17 @@ export async function playStory(item, settings, cb = {}) {
         // Changement de décor sonore au fil de l'histoire (la forêt, puis le lac…).
         if (dressed && i > from && item.ambs && item.ambs[i]) { try { startBed(item.ambs[i], cap); } catch (e) { /* rien */ } }
         const marks = dressed && item.marks && item.marks[i] && item.marks[i].length ? item.marks[i] : null;
+        const hasFx = !!(marks && marks.some((m) => m.fx)), hasImg = !!(marks && marks.some((m) => m.img != null));
+        // Histoire « Apprendre » : la première image de la page s'affiche tout de suite.
+        const nCards = item.cards && item.cards[i] ? item.cards[i].length : 0;
+        if (nCards && cb.onCard) cb.onCard(i, 0);
         // Sans repère placé par le conteur : le bruitage ouvre la page, puis la voix démarre pendant qu'il s'éteint.
-        const fxName = dressed && !marks && item.fx && item.fx[i];
+        const fxName = dressed && !hasFx && item.fx && item.fx[i];
         if (fxName) { const d = fire(fxName); if (d) await wait(d * 0.7); }
         if (stopped) break;
         const blob = item.getBlob ? await item.getBlob(i) : await audio.get(recKey(item.storyId, i, item.verId));
         if (stopped) break;
-        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks); current = null; if (dressed) duckBed(false); }
+        if (blob) { if (dressed) duckBed(true); await playBlob(blob, marks, i, hasImg ? 0 : nCards); current = null; if (dressed) duckBed(false); }
         while (paused && !stopped) await wait(0.3);
         if (!stopped && i < to - 1) await wait(1.1);
       }

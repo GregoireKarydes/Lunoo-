@@ -149,15 +149,19 @@ export function startRitual(type) {
  * kind : 'soir' | 'sieste' (puis la nuit) ou 'free' (histoires seules, puis retour à l'accueil).
  */
 function startStories(kind, plan) {
-  const items = playable(ctx.s);
-  const done = () => (kind === 'free' ? go('home') : enterNight(kind));
+  // kind 'learn' : seulement les histoires « Apprendre » (en journée). Sinon : les histoires pour s'endormir.
+  // Le parent peut choisir lui-même des histoires « Apprendre » le soir (mode « Je choisis »).
+  const pool = kind === 'learn' ? 'learn' : 'sleep';
+  const free = kind === 'free' || kind === 'learn';
+  const items = playable(ctx.s, plan && plan.mode === 'pick' ? 'all' : pool);
+  const done = () => (free ? go('home') : enterNight(kind));
   if (!plan || plan.mode === 'none' || !items.length) return done();
   let ids = [];
-  if (plan.mode === 'child') return go('pick', { max: plan.count || 0, free: kind === 'free' });
-  if (plan.mode === 'random') ids = randomItems(ctx.s, Math.max(1, plan.count || 1));
+  if (plan.mode === 'child') return go('pick', { max: plan.count || 0, free, pool });
+  if (plan.mode === 'random') ids = randomItems(ctx.s, Math.max(1, plan.count || 1), pool);
   else { const known = new Set(items.map((x) => x.key)); ids = (plan.ids || []).filter((k) => known.has(k)); }
   if (!ids.length) return done();
-  if (kind === 'free') ctx.free = { chosen: ids }; else ctx.ritual.chosen = ids;
+  if (free) ctx.free = { chosen: ids }; else ctx.ritual.chosen = ids;
   go('player', { i: 0 });
 }
 
@@ -175,11 +179,11 @@ export async function launchNight(type, plan) {
 }
 
 /** Histoires seules (moment « Histoire » de la journée, ou depuis l'espace parent), sans lancer la nuit. */
-export function launchStories(plan) {
+export function launchStories(plan, kind = 'free') {
   setBedMuted(false);
   ctx.ritual = null;
   ctx.free = { chosen: [] };
-  startStories('free', plan);
+  startStories(kind === 'learn' ? 'learn' : 'free', plan);
 }
 
 export function nextStep() {

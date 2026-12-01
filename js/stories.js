@@ -3,6 +3,7 @@ import { STORIES_FERME } from './stories-ferme.js';
 import { STORIES_SAVANE } from './stories-savane.js';
 import { STORIES_FROID } from './stories-froid.js';
 import { STORIES_CIEL } from './stories-ciel.js';
+import { STORIES_APPRENDRE } from './stories-apprendre.js';
 // Les histoires de Lunoo : des textes originaux, écrits pour être lus à voix haute par un proche.
 //
 // Univers commun : le pays de Lunoo et sa troupe d'amis, qu'on retrouve d'une histoire à l'autre :
@@ -368,7 +369,7 @@ const BASE_WORLDS = {
 
 // Les 50 histoires, rangées par coin du pays de Lunoo.
 export const BUILTIN_STORIES = BASE_STORIES.map((st) => ({ ...st, world: BASE_WORLDS[st.id] || 'bois' }))
-  .concat(STORIES_MER, STORIES_FERME, STORIES_SAVANE, STORIES_FROID, STORIES_CIEL);
+  .concat(STORIES_MER, STORIES_FERME, STORIES_SAVANE, STORIES_FROID, STORIES_CIEL, STORIES_APPRENDRE);
 
 // Anciennes histoires (avant la version 1.19) : leurs textes ont été réécrits.
 // Les voix déjà enregistrées dessus restent jouables, sous leur ancien titre.

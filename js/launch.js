@@ -16,7 +16,9 @@ let el = null;  // fenêtre affichée
 
 const name = () => esc(ctx.s.child.name || 'l’enfant');
 const dodo = () => (W.type === 'sieste' ? 'la sieste' : 'la nuit');
-const isFree = () => W.type === 'free';
+const isFree = () => W.type === 'free' || W.type === 'learn';
+// Histoires proposées : « Apprendre » pour le moment Apprendre, sinon celles pour s'endormir.
+const pool = () => (W && W.type === 'learn' ? 'learn' : 'sleep');
 const COUNTS = [1, 2, 3, 4, 5];
 
 /**
@@ -24,11 +26,12 @@ const COUNTS = [1, 2, 3, 4, 5];
  * type : 'soir' | 'sieste' (histoires puis la nuit) ou 'free' (histoires seules, puis retour à l'accueil).
  */
 export function openLaunch(type = 'soir') {
-  type = ['sieste', 'free'].includes(type) ? type : 'soir';
+  type = ['sieste', 'free', 'learn'].includes(type) ? type : 'soir';
   const saved = (ctx.s.launch && ctx.s.launch[type]) || {};
-  const known = new Set(playable(ctx.s).map((x) => x.key));
-  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', world: 'all' };
+  const known = new Set(playable(ctx.s, 'all').map((x) => x.key));
+  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', world: 'all', withLearn: false };
   if (W.mode === 'pick' && !W.ids.length) W.mode = 'child';
+  { const lk = new Set(playable(ctx.s, 'learn').map((x) => x.key)); W.withLearn = type !== 'learn' && W.ids.some((k) => lk.has(k)); }
   if (isFree() && W.mode === 'none') W.mode = 'child';
   if (W.mode === 'random' && !W.count) W.count = 2;
   W.step = saved.done ? 'recap' : 'stories';
@@ -65,11 +68,11 @@ function after(step) { to(W.edit || isFree() ? 'recap' : step); }
 
 const countLabel = (n) => (n ? `${n} histoire${n > 1 ? 's' : ''}` : 'sans limite');
 function storiesTxt() {
-  if (!playable(ctx.s).length) return 'Pas encore d’histoire enregistrée';
+  if (!playable(ctx.s, pool()).length) return 'Pas encore d’histoire enregistrée';
   if (W.mode === 'child') return `${name()} choisit ${W.count ? countLabel(W.count) : 'ses histoires, sans limite'}`;
   if (W.mode === 'random') return `${countLabel(W.count)} au hasard`;
   if (W.mode === 'none' || !W.ids.length) return 'Sans histoire';
-  const st = playable(ctx.s);
+  const st = playable(ctx.s, 'all');
   const min = W.ids.reduce((t, id) => t + ((st.find((x) => x.key === id) || {}).minutes || 0), 0);
   return `${W.ids.length} histoire${W.ids.length > 1 ? 's' : ''} choisie${W.ids.length > 1 ? 's' : ''}${min ? ` · environ ${min} min` : ''}`;
 }
@@ -86,7 +89,7 @@ function tile(attrs, inner, sel = false, cls = '') {
 
 // Avertissement quand il n'y a pas assez d'histoires enregistrées pour ce qui est demandé.
 function stockWarning() {
-  const nStories = recordedStoryCount(ctx.s), nItems = playable(ctx.s).length;
+  const nStories = recordedStoryCount(ctx.s, pool()), nItems = playable(ctx.s, pool()).length;
   if (W.mode === 'random' && W.count > nStories) {
     return `<p class="wz-warn">${icon(ICONS.histoire, 18)}Seulement ${nStories} histoire${nStories > 1 ? 's ont' : ' a'} une voix pour l’instant : certaines risquent de passer plusieurs fois.</p>`;
   }
@@ -118,7 +121,7 @@ function fastFoot(nextAct, disabled) {
 
 function body() {
   const s = ctx.s;
-  const items = playable(s);
+  const items = playable(s, pool());
   switch (W.step) {
     case 'stories': return {
       q: isFree() ? 'Qui choisit les histoires ?' : 'Des histoires avant de dormir ?',
@@ -134,12 +137,15 @@ function body() {
       const child = W.mode === 'child';
       return {
         q: child ? `Combien d’histoires pour ${name()} ?` : 'Combien d’histoires au hasard ?',
-        sub: child ? `${name()} les choisit sur l’écran en touchant les images. Tout en haut : « sans limite ».` : `Parmi les ${recordedStoryCount(s)} histoires qui ont une voix.`,
+        sub: child ? `${name()} les choisit sur l’écran en touchant les images. Tout en haut : « sans limite ».` : `Parmi les ${recordedStoryCount(s, pool())} histoires qui ont une voix.`,
         html: `${arrowCount((d) => `data-w="count-step" data-v="${d}"`, W.count, child, true)}${stockWarning()}`,
         foot: fastFoot('count-ok'),
       };
     }
     case 'pick': {
+      // Le soir, les histoires « Apprendre » sont cachées : on peut les afficher, avec un avertissement.
+      const learnAvail = W.type !== 'learn' && playable(s, 'learn').length > 0;
+      const items = W.type !== 'learn' && W.withLearn ? playable(s, 'all') : playable(s, pool());
       const vOf = (x) => x.voice;
       const voices = {};
       items.forEach((x) => { voices[vOf(x)] = (voices[vOf(x)] || 0) + 1; });
@@ -148,7 +154,7 @@ function body() {
       if (W.world !== 'all') list = list.filter((x) => x.world === W.world);
       const worlds = WORLD_ORDER.filter((w) => items.some((x) => x.world === w));
       list = list.slice().sort((a, b) => WORLD_ORDER.indexOf(a.world) - WORLD_ORDER.indexOf(b.world));
-      const total = W.ids.reduce((t, id) => t + ((items.find((x) => x.key === id) || {}).minutes || 0), 0);
+      const total = W.ids.reduce((t, id) => t + ((playable(s, 'all').find((x) => x.key === id) || {}).minutes || 0), 0);
       const chip = (w, v, label) => `<button type="button" class="chip ${W[w] === v ? 'sel' : ''}" aria-pressed="${W[w] === v}" data-w="f-${w}" data-v="${esc(v)}">${label}</button>`;
       return {
         q: 'Quelles histoires ?',
@@ -161,6 +167,9 @@ function body() {
             ${worlds.length ? `<div class="wz-frow"><span class="label">Où ?</span><div class="chips">
               ${chip('world', 'all', 'Partout')}${worlds.map((w) => chip('world', w, `<span class="chip-ico">${animalSVG(WORLDS[w].animal, { size: 26 })}</span>${WORLDS[w].short}`)).join('')}
             </div></div>` : ''}
+            ${learnAvail ? `<div class="wz-frow"><span class="label">Apprendre</span><div class="chips">
+              <button type="button" class="chip ${W.withLearn ? 'sel' : ''}" aria-pressed="${W.withLearn}" data-w="learn-toggle">${icon(ICONS.star, 14)}${W.withLearn ? 'Affichées' : 'Afficher les histoires pour apprendre'}</button>
+            </div></div>${W.withLearn ? '<div class="warn-box small">Les histoires « Apprendre » sont interactives et stimulantes : elles conviennent mieux à la journée qu’au coucher.</div>' : ''}` : ''}
             <div class="wz-frow"><span class="label">Durée</span><div class="chips">
               ${chip('len', 'all', 'Toutes')}${chip('len', 'courte', 'Courtes')}${chip('len', 'moyenne', 'Moyennes')}${chip('len', 'longue', 'Longues')}
             </div></div>
@@ -218,8 +227,8 @@ function body() {
           ${isFree() ? '' : `<button type="button" class="wz-line" data-w="edit" data-v="sound">${icon(ICONS.sound, 26)}<span>${soundTxt()}</span>${icon(ICONS.next, 20)}</button>
           <button type="button" class="wz-line" data-w="edit" data-v="light">${icon(ICONS.nuit, 26)}<span>${lightTxt()}</span>${icon(ICONS.next, 20)}</button>
           <div class="wz-line static">${icon(ICONS.sun, 26)}<span>${wake}</span></div>`}
-        </div>${['child', 'random'].includes(W.mode) && playable(s).length ? stockWarning() : ''}`,
-        foot: `<button type="button" class="btn primary xl wz-go" data-w="go" ${isFree() && !playable(s).length ? 'disabled' : ''}>${icon(isFree() ? ICONS.play : ICONS.nuit, 26)}${goLabel}</button>`,
+        </div>${['child', 'random'].includes(W.mode) && playable(s, pool()).length ? stockWarning() : ''}`,
+        foot: `<button type="button" class="btn primary xl wz-go" data-w="go" ${isFree() && !playable(s, pool()).length ? 'disabled' : ''}>${icon(isFree() ? ICONS.play : ICONS.nuit, 26)}${goLabel}</button>`,
       };
     }
   }
@@ -253,7 +262,7 @@ function launchNow() {
   persist(true);
   const type = W.type, plan = { mode: W.mode, ids: [...W.ids], count: W.count };
   close();
-  if (type === 'free') launchStories(plan); else launchNight(type, plan);
+  if (type === 'free' || type === 'learn') launchStories(plan, type); else launchNight(type, plan);
 }
 
 function onClick(e) {
@@ -288,6 +297,7 @@ function onClick(e) {
     }
     case 'pick-ok': persist(); return after('sound');
     case 'f-voice': W.voice = v; return draw();
+    case 'learn-toggle': W.withLearn = !W.withLearn; if (!W.withLearn) { const sl = new Set(playable(ctx.s, 'sleep').map((x) => x.key)); W.ids = W.ids.filter((k) => sl.has(k)); } return draw();
     case 'f-len': W.len = v; return draw();
     case 'f-world': W.world = v; return draw();
     case 'clear': W.ids = []; return draw();

@@ -1421,3 +1421,63 @@ select.input { padding: 0 12px; }
 .hold-big.dark .hb-bar { background: rgba(255,255,255,.06); }
 .hold-big.dark .hb-bar i { background: #6E5E3E; }
 .hold-big.dark .hb-txt { color: #6E6A7A; text-shadow: none; }
+
+/* ---------- 1.27 : histoires « Apprendre » ---------- */
+.lcard { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--ink); }
+.lcard.big { gap: 10px; -webkit-animation: lcPop .45s cubic-bezier(.3, 1.5, .5, 1); animation: lcPop .45s cubic-bezier(.3, 1.5, .5, 1); }
+@-webkit-keyframes lcPop { 0% { -webkit-transform: scale(.6); opacity: 0; } 100% { -webkit-transform: scale(1); opacity: 1; } }
+@keyframes lcPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.lcard .lc-emoji { font-size: 150px; line-height: 1.05; }
+.lcard .lc-emoji.sm { font-size: 70px; }
+.lcard .lc-t { font-family: var(--display); font-weight: 600; font-size: 40px; line-height: 1.1; }
+.lcard .lc-sub { font-family: var(--display); font-size: 34px; color: #5B54C4; font-weight: 600; }
+.lcard .lc-color { display: block; border-radius: 50%; box-shadow: inset 0 -10px 0 rgba(0,0,0,.12), 0 0 0 4px rgba(31,34,80,.12); }
+.lcard .lc-num { font-family: var(--display); font-weight: 600; font-size: 140px; line-height: 1; color: var(--navy); }
+.lcard .lc-dots { display: flex; flex-wrap: wrap; justify-content: center; max-width: 360px; font-size: 34px; line-height: 1.15; }
+.lcard .lc-letter { font-family: var(--display); font-weight: 600; font-size: 150px; line-height: 1; color: var(--navy); }
+.lcard .lc-letter small { font-size: 90px; color: #8C84D9; margin-left: 10px; }
+.lcard .lc-op { font-family: var(--display); font-weight: 600; font-size: 64px; color: var(--navy); white-space: nowrap; }
+.lcard .lc-op b { color: #E2574C; }
+.lcard .lc-op b.ok { color: var(--green); }
+.lcard .lc-groups { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 380px; }
+.lcard .lc-group { display: inline-flex; flex-wrap: wrap; justify-content: center; max-width: 170px; margin: 4px 8px; padding: 4px 6px; border-radius: 14px; background: rgba(31,34,80,.06); font-size: 26px; line-height: 1.15; }
+.lcard .lc-group.gone { opacity: .35; text-decoration: line-through; }
+.lcard .lc-opsign { font-family: var(--display); font-size: 40px; color: var(--navy); }
+.lcard.small { gap: 2px; min-width: 76px; }
+.lcard.small .lc-emoji { font-size: 40px; }
+.lcard.small .lc-emoji.sm { font-size: 22px; }
+.lcard.small .lc-t { font-size: 13px; font-family: var(--body); font-weight: 800; }
+.lcard.small .lc-sub { font-size: 12px; font-family: var(--body); font-weight: 800; }
+.lcard.small .lc-num { font-size: 34px; }
+.lcard.small .lc-dots { display: none; }
+.lcard.small .lc-letter { font-size: 38px; }
+.lcard.small .lc-letter small { font-size: 22px; }
+.lcard.small .lc-op { font-size: 18px; }
+/* Écran de l'enfant : l'image en grand à la place de l'animal */
+.player-art.learn { background: #fff; overflow: hidden; padding: 16px; }
+.player-art.learn .lcard.big { max-width: 100%; }
+.learn-wait .animal { width: 200px; height: 200px; }
+/* Studio : les images de la page */
+.studio-cards { display: flex; flex-wrap: wrap; }
+.studio-cards .sc-item { background: #F7F5FF; border-radius: 14px; padding: 6px 8px; margin: 0 8px 8px 0; opacity: .85; }
+.studio-cards .sc-item.shown { box-shadow: 0 0 0 3px #5BD39A; opacity: 1; }
+.img-big { margin-top: 0; }
+.sp-art.learn { width: 300px; height: 300px; }
+.sp-art.learn .lcard.big .lc-emoji, .sp-art.learn .lcard.big .lc-letter, .sp-art.learn .lcard.big .lc-num { font-size: 100px; }
+.sp-art.learn .lcard.big .lc-t { font-size: 28px; }
+.sp-art.learn .lcard.big .lc-sub { font-size: 24px; }
+.sp-art.learn .lcard.big .lc-op { font-size: 40px; }
+@media (max-width: 600px) {
+  .lcard .lc-emoji, .lcard .lc-letter, .lcard .lc-num { font-size: 96px; }
+  .lcard .lc-t { font-size: 28px; }
+  .lcard .lc-sub { font-size: 24px; }
+  .lcard .lc-op { font-size: 40px; }
+}
+
+/* Histoire « Apprendre » en journée : lecteur clair */
+.player.day { background: #FFF3E0; color: var(--ink); }
+.player.day .muted-warm { color: #8C7A68; }
+.player.day .voice-line strong { color: var(--navy); }
+.player.day .hold-btn { background: #fff; border-color: #E2D3C2; color: var(--ink); }
+.player.day .player-art.learn { box-shadow: 0 10px 30px rgba(31,34,80,.12); }
+.player.day .bar { background: #EADBC8; }

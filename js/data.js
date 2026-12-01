@@ -55,7 +55,7 @@ export const MOMENT_ANIMALS = {
   reveil: 'coq', manger: 'ours', douche: 'grenouille', bain: 'canard', dents: 'castor',
   habiller: 'pingouin', jeu: 'chien', ecole: 'renard', creche: 'lapin', nounou: 'ours', sortie: 'lapin', calme: 'chat',
   perso: 'renard',
-  histoire: 'mouton', sieste: 'chat', dodo: 'hibou', nuit: 'hibou', soon: 'hibou', libre: 'renard',
+  histoire: 'mouton', apprendre: 'singe', sieste: 'chat', dodo: 'hibou', nuit: 'hibou', soon: 'hibou', libre: 'renard',
 };
 export const momentAnimal = (kind) => MOMENT_ANIMALS[kind] || 'renard';
 
@@ -89,6 +89,7 @@ export const CLOCK_TYPES = {
   sortie: { label: 'Dehors', say: "On va se promener !", bg: '#D7EFE3', icon: 'sortie' },
   calme: { label: 'Calme', say: 'Un moment tout calme', bg: '#D7EFE3', icon: 'calme' },
   histoire: { label: 'Histoire', say: "C'est l'heure de l'histoire", bg: '#E6E3FA', icon: 'histoire' },
+  apprendre: { label: 'Apprendre', say: "C'est l'heure d'apprendre en s'amusant !", bg: '#FFF3E0', icon: 'star' },
   sieste: { label: 'Sieste', say: "C'est l'heure de la sieste", bg: '#2E3270', dark: true, asleep: true, icon: 'nuit' },
   dodo: { label: 'Dodo', say: "C'est l'heure de dormir", bg: '#1F2250', dark: true, asleep: true, icon: 'nuit' },
   // Moment inventé par le parent : son nom, sa phrase, son pictogramme, son animal et sa couleur.
@@ -214,8 +215,12 @@ export const WORLDS = {
   montagne: { short: 'Montagne', label: 'Les Montagnes Bleues', animal: 'marmotte' },
   banquise: { short: 'Banquise', label: 'La Banquise', animal: 'pingouin' },
   ciel: { short: 'Ciel', label: 'Le ciel de Lunoo', animal: 'hibou' },
+  // Histoires pour apprendre (en journée) : couleurs, chiffres, lettres, langues…
+  apprendre: { short: 'Apprendre', label: 'Apprendre en s’amusant', animal: 'singe' },
 };
-export const WORLD_ORDER = ['bois', 'ferme', 'mer', 'savane', 'montagne', 'banquise', 'ciel'];
+export const WORLD_ORDER = ['bois', 'ferme', 'mer', 'savane', 'montagne', 'banquise', 'ciel', 'apprendre'];
+// Niveaux des histoires « Apprendre ».
+export const LEVELS = { petits: { label: 'Petits', ages: '3–5 ans' }, grands: { label: 'Grands', ages: '5–8 ans' } };
 
 export function storyText(t, child) {
   const a = ANIMALS.hibou;
@@ -308,6 +313,10 @@ const TALK = {
   histoire: [
     'C’est l’heure de l’histoire, {P}. Installe-toi bien confortablement.',
     'Le mouton connaît plein d’histoires. Tout le monde est bien installé ?',
+  ],
+  apprendre: [
+    'C’est l’heure d’apprendre, {P} ! On va découvrir plein de choses en s’amusant.',
+    'Le singe adore apprendre. Tu viens découvrir quelque chose de nouveau avec lui ?',
   ],
   sieste: [
     'C’est l’heure de la sieste, {P}. Une petite pause pour reprendre des forces.',

@@ -289,6 +289,7 @@ const SCENES = {
   libre: { cls: 'bob', fx: 'etoiles', n: 3 },
   jeu: { cls: 'hop', fx: 'notes', n: 4 },
   histoire: { cls: 'breathe', fx: 'notes', n: 3 },
+  apprendre: { cls: 'hop', fx: 'etoiles', n: 4 },
   calme: { cls: 'breathe', fx: 'etoiles', n: 3 },
   habiller: { cls: 'wiggle', fx: '', n: 0 },
   ecole: { cls: 'bob', fx: '', n: 0 },

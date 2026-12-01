@@ -8,7 +8,7 @@
 // Le fichier échangé est un .txt (accepté partout par le partage) qui contient du JSON.
 // Code lu aussi par Safari 12 : pas de ?. ni ??.
 import { ctx, esc, go, render, save } from './ctx.js';
-import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS, WORLDS, WORLD_ORDER } from './data.js';
+import { BUILTIN_STORIES, storyPage, storyMinutes, storyLength, ICONS, WORLDS, WORLD_ORDER, LEVELS } from './data.js';
 import { animalSVG, icon, moonSVG } from './animal.js';
 import { audio } from './store.js';
 import { recKey, newVersion, sameVoice, removeVersion, library, cleanMarks } from './narrator.js';
@@ -228,7 +228,7 @@ function inviteBlock() {
     const row = (st) => { const on = inv.stories.indexOf(st.id) >= 0; const by = st.versions.map((v) => v.voice).join(', '); return `
       <button type="button" class="inv-card ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
         <span class="inv-cover" style="background:${st.bg}">${animalSVG(st.animal, { size: 60 })}<span class="inv-check">${icon(ICONS.check, 16)}</span></span>
-        <span class="inv-txt"><strong>${esc(st.title)}</strong><span>${storyLength(st.minutes).label} · ${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
+        <span class="inv-txt"><strong>${esc(st.title)}</strong><span>${st.learn && st.level ? `Apprendre · ${LEVELS[st.level].label} (${LEVELS[st.level].ages})` : storyLength(st.minutes).label} · ${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
       </button>`; };
     const section = (title, list, ico) => `<div class="inv-sec"><h4>${ico || ''}${title}<span>${list.length}</span></h4><div class="inv-grid">${list.map(row).join('')}</div></div>`;
     body = `<h3>Quelle histoire à lire ?</h3>
@@ -342,7 +342,7 @@ ctx.actions['voix-listen'] = (b) => {
     const data = JSON.parse(await getItemText(item));
     const story = BUILTIN_STORIES.find((x) => x.id === data.storyId) || {};
     const blobs = data.pages.map(dataUrlToBlob);
-    return { kind: 'builtin', storyId: data.storyId, amb: story.amb || null, ambs: story.ambs || null, fx: story.fx || null,
+    return { kind: 'builtin', storyId: data.storyId, amb: story.amb || null, ambs: story.ambs || null, fx: story.fx || null, cards: story.cards || null,
       marks: cleanMarks(data.marks), pageCount: blobs.length, getBlob: (k) => blobs[k] };
   }, () => { if (ctx.route === 'p-voix') render(); })
     .catch((e) => toast('Impossible d’écouter : ' + (e.message || e)));

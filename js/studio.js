@@ -12,6 +12,7 @@ import { audioContext, startBed, stopBed, duckBed, storyFx, preloadSounds, story
 import { masterTake, loadLame } from './master.js';
 import { fxInfo, charactersOn, cuesFor, wordCount, coach } from './studio-help.js';
 import { tokenize, fxWordIndex, alignTokens } from './align.js';
+import { renderCard } from './cards.js';
 import { toast, ask, confirmBox } from './ui.js';
 import { isApple, remoteStudioDone } from './voix.js';
 
@@ -79,6 +80,29 @@ function fxButton(i) {
     <span class="fx-e">${f.e}</span><span class="fx-t"><strong>${esc(f.label)}</strong><small>${hint}</small></span></button>`;
 }
 
+// Histoires « Apprendre » : la première image s'affiche au début de la page ; les suivantes, quand le conteur
+// touche ce bouton en disant le mot (sinon elles défilent toutes seules pendant la page).
+const pageCards = (i) => (st.story.cards && st.story.cards[i]) || [];
+function imgButton(i) {
+  const cards = pageCards(i);
+  if (cards.length < 2) return '';
+  const k = st.recording ? (st.imgNext || 1) : 1;
+  const c = cards[k];
+  const label = (x) => `${x.e || ''} ${x.t || x.letter || (x.kind === 'number' ? x.n : '')}`.trim();
+  const hint = st.recording
+    ? (c ? `Touchez en disant « ${esc(label(c))} » (${k + 1} sur ${cards.length})` : '✓ Toutes les images sont placées')
+    : `Pendant la lecture, touchez à chaque nouvelle image (${cards.length - 1} à placer)`;
+  return `<button type="button" class="fx-big img-big ${st.recording ? 'live' : ''} ${st.recording && !c ? 'set' : ''}" data-act="studio-img" ${st.counting || st.busy || st.paused || (st.recording && !c) ? 'disabled' : ''}>
+    <span class="fx-e">🖼️</span><span class="fx-t"><strong>Image suivante</strong><small>${hint}</small></span></button>`;
+}
+function cardsStrip(i) {
+  const cards = pageCards(i);
+  if (!cards.length) return '';
+  const hints = cards.filter((c) => c.hint && c.sub);
+  return `<div class="studio-cards">${cards.map((c, k) => `<span class="sc-item ${st.recording && k < (st.imgNext || 1) ? 'shown' : ''}">${renderCard(c, 'small')}</span>`).join('')}</div>
+    ${hints.length ? `<div class="chars">${hints.map((c) => `<span><b>${esc(c.sub)}</b> · se prononce « ${esc(c.hint)} »</span>`).join('')}</div>` : ''}`;
+}
+
 ctx.screens['p-studio'] = {
   render(p) {
     let story = BUILTIN_STORIES.find((s) => s.id === p.id);
@@ -112,12 +136,14 @@ ctx.screens['p-studio'] = {
           ${i > 0 ? textHtml(pages[i - 1], i - 1, 'prev') : ''}
           ${textHtml(pages[i], i, 'cur')}
           <div class="countdown" id="countdown" hidden></div>
+          ${cardsStrip(i)}
           ${chars.length ? `<div class="chars">${chars.map((c) => `<span><b>${esc(c.name)}</b> · ${esc(c.tip)}</span>`).join('')}</div>` : ''}
         </div>
         <div class="vu" aria-label="Niveau du micro"><span class="muted-light tiny">Niveau</span><div class="vu-bars" id="vu">${Array.from({ length: 12 }, () => '<span></span>').join('')}</div></div>
       </div>
       <div class="studio-bottom">
         ${fxButton(i)}
+        ${imgButton(i)}
         ${tips.length && !st.recording && !st.busy ? `<div class="coach">${tips.map((t) => `<span class="tip ${t.k}">${t.k === 'ok' ? '★ ' : ''}${esc(t.t)}</span>`).join('')}
             <span class="grow"></span>
             <button type="button" class="link-btn small light" data-act="studio-rec">Refaire la page</button></div>` : ''}
@@ -226,7 +252,7 @@ ctx.actions['studio-rec'] = () => {
   if (!st.stream) { toast('Le micro n’est pas disponible : autorisez-le dans les réglages du navigateur.'); return; }
   if (!window.MediaRecorder) { toast('Cet appareil ne peut pas enregistrer : utilisez plutôt un téléphone récent.'); return; }
   stopPreview();
-  st.coach[st.page] = null; st.tap = null;
+  st.coach[st.page] = null; st.tap = null; st.imgTaps = []; st.imgNext = 1;
   const box = document.querySelector('.prompter'); if (box) box.scrollTop = 0;
   // La musique de l'histoire démarre avec le compte à rebours, puis s'efface sous la voix.
   try { duckBed(false); startBed(pageBed(), BED_CAP, 1.2); } catch (e) { /* sans musique */ }
@@ -275,7 +301,7 @@ ctx.actions['studio-pause'] = () => {
 
 async function onStop() {
   const page = st.page, raw = new Blob(st.chunks, { type: (st.rec && st.rec.mimeType) || 'audio/webm' });
-  const P = pageInfo(page), tap = st.tap;
+  const P = pageInfo(page), tap = st.tap, imgs = (st.imgTaps || []).slice();
   st.elapsed = recTime(); st.recording = false; st.paused = false;
   stopBed(1.5); duckBed(false);
   st.busy = true; redraw();
@@ -291,12 +317,12 @@ async function onStop() {
       redraw(); return;
     }
     st.takes[page] = m.blob;
-    st.marks[page] = autoMarks(P, m, tap);
+    st.marks[page] = autoMarks(P, m, tap).concat(imgs.map((x) => ({ img: x.img, t: Math.max(0, Math.round((x.t - m.trim) * 100) / 100) })));
     st.coach[page] = coach(m.info, words);
   } catch (e) {
     if (!st) return;
     st.takes[page] = raw; st.coach[page] = null;
-    st.marks[page] = tap != null && P.fx ? [{ fx: P.fx, t: tap }] : [];
+    st.marks[page] = (tap != null && P.fx ? [{ fx: P.fx, t: tap }] : []).concat(imgs);
   }
   st.busy = false;
   redraw();
@@ -335,6 +361,21 @@ ctx.actions['studio-fx'] = (b) => {
   try { storyFx(P.fx, BED_CAP); } catch (e) { /* rien */ }
 };
 
+ctx.actions['studio-img'] = (b) => {
+  if (!st || !st.recording || st.paused) return;
+  const cards = pageCards(st.page), k = st.imgNext || 1;
+  if (k >= cards.length) return;
+  st.imgTaps = (st.imgTaps || []).concat([{ img: k, t: recTime() / 1000 }]);
+  st.imgNext = k + 1;
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  const strip = document.querySelectorAll('.studio-cards .sc-item');
+  if (strip[k]) strip[k].classList.add('shown');
+  const next = cards[k + 1], s2 = b.querySelector('small');
+  const label = (x) => `${x.e || ''} ${x.t || x.letter || (x.kind === 'number' ? x.n : '')}`.trim();
+  if (s2) s2.textContent = next ? `Touchez en disant « ${label(next)} » (${k + 2} sur ${cards.length})` : '✓ Toutes les images sont placées';
+  if (!next) { b.classList.add('set'); b.disabled = true; }
+};
+
 // ---------- Aperçu : la page (ou toute l'histoire) comme l'enfant l'entendra ----------
 
 ctx.actions['studio-preview'] = (b) => {
@@ -343,7 +384,7 @@ ctx.actions['studio-preview'] = (b) => {
   const from = allStory ? 0 : st.page;
   const item = {
     kind: 'builtin', storyId: st.story.id, amb: st.story.amb || null, ambs: st.story.ambs || null, fx: st.story.fx || null,
-    marks: marksObj(), pageCount: st.story.pages.length, getBlob: (k) => st && st.takes[k],
+    cards: st.story.cards || null, marks: marksObj(), pageCount: st.story.pages.length, getBlob: (k) => st && st.takes[k],
     from, to: allStory ? st.story.pages.length : from + 1, bare: !allStory,
   };
   openPreview(item, allStory);
@@ -356,7 +397,7 @@ function openPreview(item, allStory) {
   el.className = 'studio-preview';
   el.innerHTML = `<div class="sp-card">
     <span class="studio-kicker">${allStory ? 'Toute l’histoire' : `Page ${item.from + 1}`} · comme ${esc(child.name || 'l’enfant')} l’entendra</span>
-    <div class="sp-art" style="background:${esc(story.bg || '#2E2850')}">${animalSVG(story.animal || 'hibou', { size: 220, cls: 'breathe' })}<div class="sp-fx" id="sp-fx"></div></div>
+    <div class="sp-art ${story.cards ? 'learn' : ''}" style="background:${story.cards ? '#fff' : esc(story.bg || '#2E2850')}"><div id="sp-stage">${animalSVG(story.animal || 'hibou', { size: 220, cls: 'breathe' })}</div><div class="sp-fx" id="sp-fx"></div></div>
     <p class="sp-text" id="sp-text"></p>
     <div class="sp-bar"><span id="sp-bar"></span></div>
     <div class="row gap center">
@@ -372,6 +413,7 @@ function openPreview(item, allStory) {
   playStory(item, ctx.s.sound ? ctx.s : { sound: { cap: BED_CAP } }, {
     onProgress: (f, page) => { if (page) showPage(page - 1); if (allStory) bar.style.width = Math.round(f * 100) + '%'; },
     onTime: (f) => { if (!allStory) bar.style.width = Math.round(f * 100) + '%'; },
+    onCard: (page, k) => { const c = story.cards && story.cards[page] && story.cards[page][k]; const sg = el.querySelector('#sp-stage'); if (c && sg) sg.innerHTML = renderCard(c, 'big'); },
     onFx: (name) => {
       const info = fxInfo(name), pop = document.createElement('span');
       pop.className = 'sp-pop'; pop.innerHTML = `${info.e}<i>${esc(info.label)}</i>`;
