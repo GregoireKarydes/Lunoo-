@@ -52,9 +52,11 @@ export function bufferPlayer(buf, onended) {
   const ac = audioContext();
   // Voix : remise à niveau, puis un limiteur doux pour monter sans jamais saturer.
   const gain = ac.createGain(); gain.gain.value = voiceGain(buf);
+  // Un peu de présence (+3 dB vers 3 kHz) : la voix « passe devant » sur le petit haut-parleur d'une tablette.
+  const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3000; pres.Q.value = 0.9; pres.gain.value = 3;
   const lim = ac.createDynamicsCompressor();
   lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.12;
-  gain.connect(lim); lim.connect(ac.destination);
+  gain.connect(pres); pres.connect(lim); lim.connect(ac.destination);
   let src = null, t0 = 0, off = 0, playing = false, ended = false;
   const stopSrc = () => {
     if (!src) return;
@@ -85,7 +87,7 @@ export function bufferPlayer(buf, onended) {
     },
     pause() { if (!playing) return; off = p.currentTime; playing = false; stopSrc(); if (p.onpause) p.onpause(); },
     seek(at) { if (playing) p.play(at); else { off = Math.max(0, Math.min(at, buf.duration - 0.02)); ended = false; } },
-    stop() { playing = false; stopSrc(); try { gain.disconnect(); lim.disconnect(); } catch (e) { /* rien */ } },
+    stop() { playing = false; stopSrc(); try { gain.disconnect(); pres.disconnect(); lim.disconnect(); } catch (e) { /* rien */ } },
   };
   return p;
 }

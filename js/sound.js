@@ -147,6 +147,8 @@ function loadFile(n) {
           }
         }
         buf = out;
+        // Niveau moyen du fichier (pour mixer l'ambiance à la bonne distance sous la voix).
+        { const d = buf.getChannelData(0); let s2 = 0, c = 0; for (let i = 0; i < d.length; i += 7) { s2 += d[i] * d[i]; c++; } buf.rms = Math.sqrt(s2 / Math.max(1, c)) || 0.08; }
         fileBufs[n] = buf;
         // Vieille tablette : on ne garde en mémoire que les 4 dernières ambiances.
         if (n.indexOf('amb-') === 0) {
@@ -396,23 +398,38 @@ export function ambiencePlaying() { return !!amb; }
 let bed = null;
 let bedMuted = false; // coupée par un parent : reste coupée pour les histoires suivantes de la soirée
 export function setBedMuted(v) { bedMuted = !!v; }
+// Mixage automatique, pour toutes les histoires (même déjà enregistrées) :
+// - la voix est remise au même niveau à la lecture (voice.js, VOICE_REF) ;
+// - l'ambiance est réglée d'après son propre niveau mesuré : 16 dB sous la voix entre les pages,
+//   30 dB sous la voix pendant qu'on parle ;
+// - pendant la voix, l'ambiance est aussi creusée dans les fréquences de la parole (−9 dB vers 1,5 kHz) :
+//   elle reste présente sans jamais couvrir les mots.
+const VOICE_REF = 0.13;
+const BETWEEN = Math.pow(10, -16 / 20), UNDER = Math.pow(10, -14 / 20); // entre les pages ; écart en plus sous la voix
 let bedLevel = 0, bedDucked = false;
-const DUCK = 0.38; // sous la voix, l'ambiance s'efface (environ −8 dB) ; entre les pages, elle revient
 export function startBed(type, cap = 40, fadeIn = 3) {
   stopBed(bed ? 2.5 : 0); // en cours d'histoire : fondu enchaîné vers le nouveau décor
   if (!type || bedMuted) return;
   const ac = audioContext();
-  bedLevel = Math.min(cap, 40) / 100 * 0.55;
-  bed = channel(ac, bedDucked ? bedLevel * DUCK : bedLevel, fadeIn);
+  const f = fileBufs['amb-' + type], capF = Math.min(cap, 40) / 40;
+  bedLevel = f ? Math.min(0.6, (VOICE_REF * BETWEEN) / f.rms) * capF : Math.min(cap, 40) / 100 * 0.45;
+  bed = channel(ac, bedDucked ? bedLevel * UNDER : bedLevel, fadeIn);
+  // Creux dans la bande de la parole (inactif entre les pages).
+  try {
+    const dip = ac.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 1500; dip.Q.value = 0.7; dip.gain.value = bedDucked ? -9 : 0;
+    bed.out.disconnect(); bed.out.connect(dip); dip.connect(ac.destination);
+    bed.dip = dip; bed.nodes.push({ stop() {}, disconnect() { try { dip.disconnect(); } catch (e) { /* rien */ } } });
+  } catch (e) { /* sans creux */ }
   build(type, ac, bed);
 }
-/** Baisse l'ambiance pendant que la voix parle (on) et la remonte entre les pages (off). */
+/** Baisse et creuse l'ambiance pendant que la voix parle (on), la remonte entre les pages (off). */
 export function duckBed(on) {
   bedDucked = !!on;
   if (!bed) return;
-  const ac = audioContext(), g = bed.out.gain, t = ac.currentTime;
+  const ac = audioContext(), g = bed.out.gain, t = ac.currentTime, dur = on ? 0.5 : 1.8;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
-  g.linearRampToValueAtTime(on ? bedLevel * DUCK : bedLevel, t + (on ? 0.6 : 1.8));
+  g.linearRampToValueAtTime(on ? bedLevel * UNDER : bedLevel, t + dur);
+  if (bed.dip) { const d = bed.dip.gain; d.cancelScheduledValues(t); d.setValueAtTime(d.value, t); d.linearRampToValueAtTime(on ? -9 : 0, t + dur); }
 }
 export function stopBed(fadeSec = 3) { const ch = bed; bed = null; stopChannel(ch, fadeSec); }
 export function bedPlaying() { return !!bed; }
