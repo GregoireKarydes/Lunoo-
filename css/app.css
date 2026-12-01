@@ -1396,3 +1396,9 @@ select.input { padding: 0 12px; }
 @-webkit-keyframes burstTwinkle { 0% { opacity: 0; -webkit-transform: scale(.2) rotate(0); } 30% { opacity: 1; -webkit-transform: scale(1.15) rotate(20deg); } 70% { opacity: 1; -webkit-transform: scale(.95) rotate(-10deg); } 100% { opacity: 0; -webkit-transform: scale(.3) rotate(0); } }
 @keyframes burstTwinkle { 0% { opacity: 0; transform: scale(.2) rotate(0); } 30% { opacity: 1; transform: scale(1.15) rotate(20deg); } 70% { opacity: 1; transform: scale(.95) rotate(-10deg); } 100% { opacity: 0; transform: scale(.3) rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .burst { display: none; } }
+
+/* Espace parent : moments faits aujourd'hui (annulables) */
+.done-list { display: flex; flex-direction: column; gap: 8px; }
+.done-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.done-row span { display: flex; flex-direction: column; font-weight: 800; }
+.done-row small { font-weight: 700; color: var(--muted); font-size: 13px; }

@@ -158,7 +158,8 @@ ctx.screens['p-home'] = {
         </div>
         ${clock ? `<div class="home-now"><span>L’écran de ${name} : <strong>${esc(clock.cur.info.label)}</strong>${clock.override ? ' (choisi par vous)' : ''}${stars ? ` · ${'★'.repeat(Math.min(stars, 8))} aujourd’hui` : ''}</span>
           ${clock.override ? '<button type="button" class="link-btn small" data-act="ov-clear">Revenir à l’horaire</button>' : ''}
-          <details><summary>Afficher un autre moment</summary>${chips('ov-pick', clock.today.filter((x) => x.type !== 'reveil').map((x) => [x.id, `${x.time} ${esc(x.info.label)}`]), clock.cur.id)}</details></div>` : ''}`;
+          <details><summary>Afficher un autre moment</summary>${chips('ov-pick', clock.today.filter((x) => x.type !== 'reveil').map((x) => [x.id, `${x.time} ${esc(x.info.label)}`]), clock.cur.id)}</details></div>` : ''}
+        ${doneList(s, clock)}`;
     }
     return parentLayout('p-home', new Date().getHours() < 17 ? 'Bonjour !' : 'Bonsoir !', main);
   },
@@ -167,6 +168,22 @@ ctx.screens['p-home'] = {
     const before = inboxCount();
     checkInbox(false).then(() => { if (ctx.route === 'p-home' && inboxCount() !== before) render(); });
   },
+};
+// « Fait aujourd'hui » : le parent peut annuler un moment marqué fait par erreur (le bouton revient pour l'enfant).
+function doneList(s, clock) {
+  const today = (s.rewards && s.rewards.done[dayKey()]) || {};
+  const ids = Object.keys(today);
+  if (!ids.length) return '';
+  const label = (id) => { const sl = clock && clock.today.find((x) => x.id === id); return sl ? sl.info.label : 'Moment'; };
+  return `<div class="card done-list"><strong>Fait aujourd’hui</strong>
+    ${ids.sort((a, b) => String(today[a]).localeCompare(String(today[b]))).map((id) => `<div class="done-row"><span>★ ${esc(label(id))}<small>à ${esc(String(today[id]))}</small></span>
+      <button type="button" class="btn ghost sm" data-act="undo-done" data-v="${esc(id)}">Annuler</button></div>`).join('')}
+    <span class="muted small">Annuler remet le bouton « C’est fait ! » sur l’écran de ${esc(s.child.name || 'l’enfant')}.</span></div>`;
+}
+ctx.actions['undo-done'] = (b) => {
+  const r = ctx.s.rewards, k = dayKey();
+  if (r && r.done[k]) { delete r.done[k][b.dataset.v]; if (!Object.keys(r.done[k]).length) delete r.done[k]; }
+  save(); render();
 };
 ctx.actions['ov-next'] = (b) => { setOverride(ctx.s, b.dataset.v); save(); go('home'); };
 ctx.actions['ov-pick'] = (b) => { setOverride(ctx.s, b.dataset.v); save(); go('home'); };
