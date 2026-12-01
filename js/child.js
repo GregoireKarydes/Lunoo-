@@ -145,7 +145,7 @@ function clockHome() {
 const BURSTS = {
   bain: { kind: 'up', n: 26, items: ['bulle'] },
   douche: { kind: 'down', n: 30, items: ['goutte'] },
-  manger: { kind: 'down', n: 18, items: ['🍎', '🍌', '🥕', '🍓', '🧀', '🥖', '🍐', '🥦'] },
+  manger: { kind: 'down', n: 20, items: ['🥕', '🥦', '🍅', '🌽', '🥒', '🥔', '🥬', '🍆', '🥕', '🍎'] },
   dents: { kind: 'twinkle', n: 18, items: ['✨', '⭐', '✦'] },
   habiller: { kind: 'down', n: 14, items: ['👕', '👖', '🧦', '🧢', '👟'] },
   reveil: { kind: 'twinkle', n: 16, items: ['☀️', '✨', '🌼'] },
