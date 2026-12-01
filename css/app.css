@@ -1380,3 +1380,19 @@ select.input { padding: 0 12px; }
 /* Bouton « Étape suivante » (ex. « Je suis debout ! » au réveil) */
 .next-btn { align-self: flex-start; min-height: 80px; border-radius: 28px; border: 3px solid var(--navy); background: #fff; color: var(--navy); padding: 0 26px; display: inline-flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 600; font-size: 24px; box-shadow: 0 6px 0 rgba(31,34,80,.18); }
 .next-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(31,34,80,.18); }
+
+/* Grandes animations du moment (toutes les 15 s) : bulles du bain, fruits du repas, habits… */
+.burst { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.burst i { position: absolute; display: block; font-style: normal; line-height: 1; text-align: center; opacity: 0; -webkit-animation-fill-mode: both; animation-fill-mode: both; -webkit-animation-timing-function: ease-in-out; animation-timing-function: ease-in-out; }
+.burst-up i { bottom: -80px; -webkit-animation-name: burstUp; animation-name: burstUp; }
+.burst-down i { top: -80px; -webkit-animation-name: burstDown; animation-name: burstDown; }
+.burst-twinkle i { -webkit-animation-name: burstTwinkle; animation-name: burstTwinkle; }
+.burst .b-bulle { border-radius: 50%; border: 3px solid rgba(80,150,215,.7); background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.98) 0, rgba(255,255,255,.98) 16%, rgba(255,255,255,.35) 18%, rgba(180,220,255,.25) 100%); box-shadow: inset -4px -4px 0 rgba(120,180,235,.35); }
+.burst .b-goutte { width: 18px !important; height: 26px !important; border-radius: 50% 50% 50% 0; -webkit-transform: rotate(-45deg); transform: rotate(-45deg); background: #6FA8DC; }
+@-webkit-keyframes burstUp { 0% { opacity: 0; -webkit-transform: translateY(0) scale(.6); } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translateY(-115vh) translateX(30px) scale(1.1); } }
+@keyframes burstUp { 0% { opacity: 0; transform: translateY(0) scale(.6); } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-115vh) translateX(30px) scale(1.1); } }
+@-webkit-keyframes burstDown { 0% { opacity: 0; -webkit-transform: translateY(0) rotate(0); } 12% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translateY(112vh) rotate(160deg); } }
+@keyframes burstDown { 0% { opacity: 0; transform: translateY(0) rotate(0); } 12% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(112vh) rotate(160deg); } }
+@-webkit-keyframes burstTwinkle { 0% { opacity: 0; -webkit-transform: scale(.2) rotate(0); } 30% { opacity: 1; -webkit-transform: scale(1.15) rotate(20deg); } 70% { opacity: 1; -webkit-transform: scale(.95) rotate(-10deg); } 100% { opacity: 0; -webkit-transform: scale(.3) rotate(0); } }
+@keyframes burstTwinkle { 0% { opacity: 0; transform: scale(.2) rotate(0); } 30% { opacity: 1; transform: scale(1.15) rotate(20deg); } 70% { opacity: 1; transform: scale(.95) rotate(-10deg); } 100% { opacity: 0; transform: scale(.3) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .burst { display: none; } }

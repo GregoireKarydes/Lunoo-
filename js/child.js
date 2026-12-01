@@ -140,8 +140,52 @@ function clockHome() {
   </div>`;
 }
 
+// Grandes animations sur tout l'écran, toutes les 15 secondes, selon le moment (bain : des bulles partout…).
+// Légères pour une vieille tablette : une vingtaine d'éléments animés en CSS, retirés après chaque vague.
+const BURSTS = {
+  bain: { kind: 'up', n: 26, items: ['bulle'] },
+  douche: { kind: 'down', n: 30, items: ['goutte'] },
+  manger: { kind: 'down', n: 18, items: ['🍎', '🍌', '🥕', '🍓', '🧀', '🥖', '🍐', '🥦'] },
+  dents: { kind: 'twinkle', n: 18, items: ['✨', '⭐', '✦'] },
+  habiller: { kind: 'down', n: 14, items: ['👕', '👖', '🧦', '🧢', '👟'] },
+  reveil: { kind: 'twinkle', n: 16, items: ['☀️', '✨', '🌼'] },
+  jeu: { kind: 'up', n: 16, items: ['🎈', '⭐', '🎈', '⚽'] },
+  sortie: { kind: 'down', n: 16, items: ['🍃', '🌼', '🍂', '🍃'] },
+  calme: { kind: 'twinkle', n: 12, items: ['✦', '⭐'] },
+};
+let burstTimer = null, burstFirst = null;
+function burst(screen, type) {
+  const b = BURSTS[type];
+  if (!b || !screen.isConnected || document.visibilityState !== 'visible') return;
+  const wrap = document.createElement('div');
+  wrap.className = `burst burst-${b.kind}`;
+  wrap.setAttribute('aria-hidden', 'true');
+  let html = '';
+  for (let i = 0; i < b.n; i++) {
+    const it = b.items[i % b.items.length], x = Math.round(Math.random() * 94), y = Math.round(10 + Math.random() * 75);
+    const dur = (3.2 + Math.random() * 2.2).toFixed(2), delay = (Math.random() * 1.6).toFixed(2), size = Math.round((it === 'bulle' ? 30 : 26) + Math.random() * (it === 'bulle' ? 50 : 34));
+    const pos = b.kind === 'twinkle' ? `left:${x}%;top:${y}%` : `left:${x}%`;
+    const style = `${pos};font-size:${size}px;width:${size}px;height:${size}px;-webkit-animation-duration:${dur}s;animation-duration:${dur}s;-webkit-animation-delay:${delay}s;animation-delay:${delay}s`;
+    html += it === 'bulle' ? `<i class="b-bulle" style="${style}"></i>` : it === 'goutte' ? `<i class="b-goutte" style="${style}"></i>` : `<i style="${style}">${it}</i>`;
+  }
+  wrap.innerHTML = html;
+  screen.appendChild(wrap);
+  const animal = screen.querySelector('.ch-animal .animal');
+  if (animal) { animal.classList.remove('squash'); void animal.getBoundingClientRect(); animal.classList.add('squash'); setTimeout(() => animal.classList.remove('squash'), 900); }
+  setTimeout(() => wrap.remove(), 7200);
+}
+function startBursts(el) {
+  clearInterval(burstTimer); clearTimeout(burstFirst);
+  const screen = el.querySelector('.screen.home'); if (!screen) return;
+  const type = () => { const cs = ctx.s.clock && ctx.s.clock.on ? currentSlot(ctx.s) : null; return cs && !cs.cur.info.asleep ? cs.cur.type : null; };
+  if (!BURSTS[type()]) return;
+  burstFirst = setTimeout(() => burst(screen, type()), 2500);
+  burstTimer = setInterval(() => burst(screen, type()), 15000);
+}
+
 ctx.screens.home = {
   mount(el) {
+    startBursts(el);
     clearInterval(handTimer);
     handTimer = setInterval(() => {
       const d = new Date(), hEl = el.querySelector('#cf-h'), mEl = el.querySelector('#cf-m');
@@ -152,7 +196,7 @@ ctx.screens.home = {
       const dg = el.querySelector('#ch-digital'); if (dg) dg.textContent = hhmm();
     }, 20000);
   },
-  unmount() { clearInterval(handTimer); },
+  unmount() { clearInterval(handTimer); clearInterval(burstTimer); clearTimeout(burstFirst); },
   render() {
     if (ctx.s.clock && ctx.s.clock.on) return clockHome();
     const c = ctx.s.child, p = pal();
