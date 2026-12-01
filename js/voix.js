@@ -126,6 +126,10 @@ export function catTag(st, short) {
     ? `<span class="cat-tag learn">${icon(ICONS.star, 13)}Apprendre${!short && st.level && LEVELS[st.level] ? ' · ' + LEVELS[st.level].label + ' ' + LEVELS[st.level].ages : ''}</span>`
     : `<span class="cat-tag sleep">${icon(ICONS.nuit, 13)}Pour dormir</span>`;
 }
+/** Ce que l'histoire permet d'apprendre (histoires « Apprendre » seulement). */
+export function learnsLine(st) {
+  return st.learn && st.learns ? `<span class="learns"><small>On apprend</small>${esc(st.learns)}</span>` : '';
+}
 const CAT_INFO = {
   sleep: ['Pour s’endormir', 'Des histoires douces, lues le soir au coucher.'],
   learn: ['Pour apprendre', 'En journée : des images s’affichent pendant l’histoire (couleurs, chiffres, lettres, langues…).'],
@@ -250,7 +254,7 @@ function inviteBlock() {
     const row = (st) => { const on = inv.stories.indexOf(st.id) >= 0; const by = st.versions.map((v) => v.voice).join(', '); return `
       <button type="button" class="inv-card ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
         <span class="inv-cover" style="background:${st.bg}">${animalSVG(st.animal, { size: 60 })}<span class="inv-check">${icon(ICONS.check, 16)}</span></span>
-        <span class="inv-txt"><strong>${esc(st.title)}</strong>${catTag(st, true)}<span>${st.learn ? '' : storyLength(st.minutes).label + ' · '}${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
+        <span class="inv-txt"><strong>${esc(st.title)}</strong>${st.learn && st.learns ? learnsLine(st) : catTag(st, true)}<span>${st.learn ? '' : storyLength(st.minutes).label + ' · '}${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
       </button>`; };
     const section = (title, list, ico) => `<div class="inv-sec"><h4>${ico || ''}${title}<span>${list.length}</span></h4><div class="inv-grid">${list.map(row).join('')}</div></div>`;
     // Deux familles : pour s'endormir (par univers) et pour apprendre (par âge). Filtre en haut.
@@ -483,7 +487,7 @@ ctx.screens['rv-pick'] = {
         <div class="rv-list">${items.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
         <button type="button" class="rv-story ${done ? 'done' : ''}" data-go="p-studio" data-p='{"id":"${s.id}"}'>
           <span class="thumb sm" style="background:${s.bg}">${animalSVG(s.animal, { size: 56 })}</span>
-          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong>${catTag(s)}<span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
+          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong>${catTag(s)}${learnsLine(s)}<span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
           ${icon(ICONS.next, 22)}
         </button>`; }).join('')}</div></div>`).join('')}
       <button type="button" class="link-btn small" data-go="rv-hello">Retour</button>

@@ -393,3 +393,32 @@ export const STORIES_APPRENDRE = [
     },
   }),
 ];
+
+// Ce que chaque histoire permet d'apprendre (affiché aux parents et aux proches qui choisissent).
+const LEARNS = {
+  'app-doigts': 'Le nom des doigts de la main',
+  'app-couleurs': 'Les couleurs',
+  'app-formes': 'Les formes (carré, triangle, cercle…)',
+  'app-compter': 'Compter jusqu’à 10',
+  'app-fruits': 'Le nom des fruits',
+  'app-legumes': 'Le nom des légumes',
+  'app-cris': 'Les cris des animaux',
+  'app-corps': 'Les parties du corps',
+  'app-contraires': 'Les contraires (grand, petit, chaud, froid…)',
+  'app-anglais-1': 'Premiers mots d’anglais',
+  'app-espagnol-1': 'Premiers mots d’espagnol',
+  'app-saisons': 'Les quatre saisons',
+  'app-voyelles': 'Les voyelles',
+  'app-abc-1': 'L’alphabet, de A à M',
+  'app-abc-2': 'L’alphabet, de N à Z',
+  'app-additions': 'Les additions',
+  'app-soustractions': 'Les soustractions',
+  'app-table-2': 'La table de 2',
+  'app-table-5': 'La table de 5',
+  'app-table-10': 'La table de 10',
+  'app-anglais-2': 'Les animaux en anglais',
+  'app-espagnol-2': 'Les couleurs et les nombres en espagnol',
+  'app-semaine': 'Les jours de la semaine',
+  'app-compter-20': 'Compter jusqu’à 20',
+};
+STORIES_APPRENDRE.forEach((st) => { if (LEARNS[st.id]) st.learns = LEARNS[st.id]; });

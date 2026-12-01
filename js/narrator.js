@@ -70,7 +70,7 @@ export function library(s) {
   const child = s.child;
   const out = BUILTIN_STORIES.map((st) => ({
     id: st.id, kind: 'builtin', world: st.world || 'bois', title: storyPage(st.title, child), animal: st.animal, bg: st.bg, amb: st.amb || null,
-    ambs: st.ambs || null, fx: st.fx || null, cards: st.cards || null, learn: !!st.learn, level: st.level || null,
+    ambs: st.ambs || null, fx: st.fx || null, cards: st.cards || null, learn: !!st.learn, level: st.level || null, learns: st.learns || '',
     pages: st.pages, minutes: storyMinutes(st.pages), versions: versionsOf(s, st.id),
   }));
   // Voix enregistrées sur les anciens textes (avant la réécriture des histoires) : toujours jouables.
@@ -91,7 +91,7 @@ export function playable(s, pool = 'sleep') {
   const items = [];
   library(s).forEach((st) => st.versions.forEach((v) => items.push({
     key: itemKey(st.id, v.id), storyId: st.id, verId: v.id, kind: st.kind, world: st.world, title: st.title, animal: st.animal, bg: st.bg,
-    amb: st.amb, ambs: st.ambs, fx: st.fx, cards: st.cards, learn: st.learn, level: st.level, marks: v.marks || null, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
+    amb: st.amb, ambs: st.ambs, fx: st.fx, cards: st.cards, learn: st.learn, level: st.level, learns: st.learns || '', marks: v.marks || null, minutes: st.minutes, pageCount: v.pages || st.pages.length, voice: v.voice,
   })));
   (s.customStories || []).forEach((c) => items.push({ key: c.id, storyId: c.id, verId: null, kind: 'import', title: c.title, animal: c.animal || 'hibou', bg: c.bg || '#ECE7DD', amb: null, ambs: null, fx: null, minutes: c.minutes || null, pageCount: 1, voice: c.voice || 'Famille' }));
   return pool === 'all' ? items : items.filter((x) => (pool === 'learn' ? !!x.learn : !x.learn));

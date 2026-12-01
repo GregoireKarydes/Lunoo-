@@ -237,3 +237,5 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   étiquette sur chaque histoire.
 - Sur le téléphone du proche : la liste est séparée de la même façon, avec l'étiquette « Pour dormir » ou
   « Apprendre · Petits/Grands » sur chaque histoire.
+- Chaque histoire « Apprendre » dit ce qu'elle fait apprendre (« On apprend : les couleurs », « la table de 5 »…),
+  dans l'invitation, chez le proche et dans « Je choisis » au lancement.

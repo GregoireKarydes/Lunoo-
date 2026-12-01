@@ -6,6 +6,7 @@ import { ICONS, SOUNDS, storyLength, WORLDS, WORLD_ORDER, sleepAnimal } from './
 import { animalSVG, icon } from './animal.js';
 import { arrowCount, nextCount } from './ui.js';
 import { playable, recordedStoryCount } from './narrator.js';
+import { learnsLine } from './voix.js';
 import { startAmbience, stopAmbience, ambiencePlaying, setAmbienceVolume } from './sound.js';
 
 const LIGHTS = [['off', 'Écran noir', 'Rien ne brille'], ['faible', 'Veilleuse très faible', 'Juste une lueur'], ['on', 'Veilleuse allumée', 'Une douce lumière']];
@@ -180,7 +181,7 @@ function body() {
           ${list.length ? `<div class="wz-stories">${list.map((x) => { const i = W.ids.indexOf(x.key); return `
             <button type="button" class="wz-story ${i >= 0 ? 'sel' : ''}" aria-pressed="${i >= 0}" data-w="story" data-v="${esc(x.key)}">
               <span class="thumb sm" style="background:${x.bg}">${animalSVG(x.animal || 'hibou', { size: 64 })}${i >= 0 ? `<span class="order">${i + 1}</span>` : ''}</span>
-              <span class="wz-st"><strong>${esc(x.title)}</strong>
+              <span class="wz-st"><strong>${esc(x.title)}</strong>${learnsLine(x)}
                 <span>${x.minutes ? `${icon(ICONS.clock, 14)} ${x.minutes} min · ${storyLength(x.minutes).label.toLowerCase()}` : 'Durée inconnue'}</span>
                 <span class="wz-voice fam">${icon(ICONS.coeur, 14)} ${esc(x.voice)}</span></span>
             </button>`; }).join('')}</div>` : '<p class="muted center">Aucune histoire avec ces filtres.</p>'}`,
