@@ -11,12 +11,14 @@ function seconds(el) {
   const n = parseFloat(el.style.getPropertyValue('--hold'));
   return n > 0 ? n : defaultSec(el);
 }
+// Safari 12 : on écrit la valeur en attribut SVG et en style (avec unité), pour être lu partout.
+function setDash(c, v) { const x = v.toFixed(1); c.setAttribute('stroke-dashoffset', x); c.style.strokeDashoffset = x + 'px'; }
 function paint(el, p) {
   el.style.setProperty('--fillp', p.toFixed(3));
   const bars = el.querySelectorAll('.hold-bar, .nh-bar, .hold-fill, .tm-fill');
   for (let i = 0; i < bars.length; i++) bars[i].style.width = (p * 100).toFixed(1) + '%';
   const rings = el.querySelectorAll('.hold-ring circle');
-  for (let i = 0; i < rings.length; i++) rings[i].style.strokeDashoffset = String(214 * (1 - p));
+  for (let i = 0; i < rings.length; i++) setDash(rings[i], 214 * (1 - p));
 }
 // Le doigt cache le bouton : on montre aussi l'avancée en grand, au milieu de l'écran (anneau qui se remplit)
 // et en haut (barre), pour savoir qu'il faut garder le doigt appuyé et quand ça va se lancer.
@@ -31,7 +33,7 @@ function bigShow(p) {
   }
   big.classList.add('on');
   big.querySelector('.hb-bar i').style.width = (p * 100).toFixed(1) + '%';
-  big.querySelector('.fg').style.strokeDashoffset = String(327 * (1 - p));
+  setDash(big.querySelector('.fg'), 327 * (1 - p));
   big.classList.toggle('done', p >= 1);
   big.classList.toggle('dark', !!document.querySelector('.screen.night, .screen.soon, .screen.player, .studio'));
 }
