@@ -243,3 +243,5 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   trou entre deux pages), l'ambiance reste basse d'une page à l'autre au lieu de remonter puis retomber. Les sons de
   l'histoire suivante sont préparés à l'avance ; si le vrai son d'ambiance n'est pas prêt au début, il remplace en
   fondu le son fabriqué dès qu'il l'est ; un son qui n'a pas pu être chargé est réessayé plus tard.
+- **1.30.2** : sur le téléphone du conteur, quand il choisit librement, « Pour s'endormir » et « Pour apprendre »
+  sont deux accordéons fermés au départ (ils restent ouverts au retour du studio).

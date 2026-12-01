@@ -481,17 +481,26 @@ ctx.screens['rv-pick'] = {
     const groups = [['sleep', list.filter((x) => !x.learn)], ['learn', list.filter((x) => x.learn).sort((a, b) => lvOrder.indexOf(a.level) - lvOrder.indexOf(b.level))]].filter((g) => g[1].length);
     return `<div class="screen rv">${remoteHead(2)}<div class="rv-body top">
       <h1>${only.length ? 'Les histoires qu’on vous propose' : 'Choisissez une histoire'}</h1>
-      <p class="muted">${only.length ? 'Lisez celle que vous voulez, ou plusieurs, l’une après l’autre.' : 'Les plus courtes sont en haut. Vous lirez une page à la fois.'}</p>
-      ${groups.map(([k, items]) => `<div class="rv-fam ${k}">
-        ${groups.length > 1 || k === 'learn' ? `<div class="inv-fam-head">${icon(k === 'learn' ? ICONS.star : ICONS.nuit, 22)}<div><strong>${CAT_INFO[k][0]}</strong><span>${CAT_INFO[k][1]}</span></div></div>` : ''}
-        <div class="rv-list">${items.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
+      <p class="muted">${only.length ? 'Lisez celle que vous voulez, ou plusieurs, l’une après l’autre.' : 'Ouvrez « Pour s’endormir » ou « Pour apprendre », puis touchez une histoire. Les plus courtes sont en haut.'}</p>
+      ${groups.map(([k, items]) => {
+        const cards = `<div class="rv-list">${items.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
         <button type="button" class="rv-story ${done ? 'done' : ''}" data-go="p-studio" data-p='{"id":"${s.id}"}'>
           <span class="thumb sm" style="background:${s.bg}">${animalSVG(s.animal, { size: 56 })}</span>
           <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong>${catTag(s)}${learnsLine(s)}<span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
           ${icon(ICONS.next, 22)}
-        </button>`; }).join('')}</div></div>`).join('')}
+        </button>`; }).join('')}</div>`;
+        const head = `${icon(k === 'learn' ? ICONS.star : ICONS.nuit, 22)}<div><strong>${CAT_INFO[k][0]} <em>${items.length}</em></strong><span>${CAT_INFO[k][1]}</span></div>`;
+        // Choix libre : deux accordéons fermés au départ ; le proche ouvre ce qu'il veut (gardé ouvert au retour).
+        if (!only.length) return `<details class="rv-fam rv-acc ${k}" data-fam="${k}" ${r.openFam && r.openFam[k] ? 'open' : ''}><summary class="inv-fam-head">${head}<span class="rv-chev">${icon(ICONS.down, 22)}</span></summary>${cards}</details>`;
+        return `<div class="rv-fam ${k}">${groups.length > 1 || k === 'learn' ? `<div class="inv-fam-head">${head}</div>` : ''}${cards}</div>`;
+      }).join('')}
       <button type="button" class="link-btn small" data-go="rv-hello">Retour</button>
     </div></div>`;
+  },
+  mount(el) {
+    el.querySelectorAll('details[data-fam]').forEach((d) => {
+      d.addEventListener('toggle', () => { const r = ctx.remote; r.openFam = r.openFam || {}; r.openFam[d.dataset.fam] = d.open; });
+    });
   },
 };
 

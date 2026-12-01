@@ -1572,3 +1572,11 @@ select.input { padding: 0 12px; }
 .inv-txt .cat-tag { margin-top: 4px; font-size: 12px; }
 .inv-txt .cat-tag.sleep { color: #3B3580; }
 .inv-txt .cat-tag.learn { color: #7A4B00; }
+/* Conteur, choix libre : accordéons (1.30.2) */
+.rv-acc > summary { list-style: none; cursor: pointer; align-items: center; margin-bottom: 0; }
+.rv-acc > summary::-webkit-details-marker { display: none; }
+.rv-acc > summary > div { flex: 1 1 auto; }
+.rv-acc .inv-fam-head strong em { font-style: normal; font-size: 13px; font-family: var(--body); font-weight: 800; opacity: .6; margin-left: 4px; }
+.rv-chev { flex: none; align-self: center; transition: transform .2s; }
+.rv-acc[open] .rv-chev { transform: rotate(180deg); }
+.rv-acc[open] > summary { margin-bottom: 4px; }
