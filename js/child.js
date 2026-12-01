@@ -4,7 +4,7 @@ import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, sleepAnimal, s
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
 import { playable, findItem, playStory } from './narrator.js';
-import { stopAmbience, startBed, stopBed, bedPlaying, setBedMuted } from './sound.js';
+import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted } from './sound.js';
 import { currentSlot } from './clock.js';
 import { canDo, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
 
@@ -391,6 +391,7 @@ ctx.screens.night = {
     const op = mode === 'off' ? 0 : (mode === 'faible' ? 0.5 : 1);
     return `<div class="screen night mode-${mode}" data-act="night-touch" aria-label="Nuit">
       ${parentCorner('#000', '#333', 0.25)}
+      ${ctx.s.sound.type && ctx.s.sound.type !== 'aucun' ? `<button type="button" class="night-sound" data-act="night-sound" aria-label="Relancer le son de la nuit">${icon(ICONS.music, 26)}</button>` : ''}
       <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op}">
         ${animalSVG(sleepAnimal(ctx.s), { size: 300, asleep: true, cls: 'sleep-breath', label: ANIMALS[sleepAnimal(ctx.s)].label + ' endormi' })}
         ${n.showClock !== false ? `<div class="night-clock" id="night-clock">${hhmmNow()}</div>` : ''}
@@ -409,6 +410,12 @@ ctx.screens.night = {
     }, 15000);
   },
   unmount() { clearInterval(nightTimer); clearTimeout(touchTimer); },
+};
+// Petit bouton discret : relance le son choisi pour la nuit (même durée et même fondu), si l'enfant se réveille.
+ctx.actions['night-sound'] = (b) => {
+  startAmbience(ctx.s.sound);
+  b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  setTimeout(() => b.classList.remove('on'), 2500);
 };
 ctx.actions['night-touch'] = () => {
   if (!ctx.s.night.touchShow || nightPhase() !== 'night') return;
