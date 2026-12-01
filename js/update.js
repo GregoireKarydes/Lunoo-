@@ -6,7 +6,7 @@
 import { ctx } from './ctx.js';
 
 // Le même numéro que VERSION dans sw.js (à changer ensemble à chaque mise en ligne).
-export const APP_VERSION = '1.25.7';
+export const APP_VERSION = '1.25.8';
 
 let reg = null;
 let pending = false;     // nouvelle version installée, en attente d'un moment calme

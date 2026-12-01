@@ -5,6 +5,7 @@ import { cleanStoryRefs } from './narrator.js';
 import { audioContext, chime } from './sound.js';
 import { primeVoiceElement } from './voice.js';
 import { initUpdates } from './update.js';
+import './holdfill.js';
 import { currentSlot, setOverride } from './clock.js';
 import { save } from './ctx.js';
 import './onboarding.js';
