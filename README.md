@@ -199,3 +199,18 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - **Séparées du coucher** : cachées le soir (au hasard, l'enfant choisit) ; affichables dans « Je choisis » avec un
   avertissement (interactives et stimulantes).
 - **Moment « Apprendre »** dans La journée : bouton « Lancer « Apprendre » », filtres Petits / Grands, lecteur clair.
+
+## Version 1.28 — Ludothèque et secours de la nuit
+
+- **Ludothèque** (espace parent › Ludothèque, à activer) : une petite bibliothèque de vidéos YouTube choisies par les
+  parents. On colle un lien sur la tablette, ou on l'envoie **depuis son téléphone** (QR code ou lien `#video=…`, par la
+  boîte aux lettres chiffrée des histoires) : la vidéo attend dans « Vidéos reçues » jusqu'à ce qu'un parent l'accepte.
+  Aperçu, renommer, retirer.
+- **Lancer les vidéos** : au hasard ou dans l'ordre choisi, pendant 10, 20, 30, 45 min, 1 h ou « jusqu'à ce que
+  j'arrête ». En fin de temps, le son baisse doucement, puis « C'est fini pour les vidéos ! ». Pendant la lecture, un
+  voile empêche l'enfant de toucher YouTube ; Pause, Vidéo suivante et Arrêter sont à garder appuyés. Il faut Internet.
+- **Moment « Vidéos »** dans La journée (proposé quand la Ludothèque est activée) : bouton à garder appuyé pour les grands.
+  Aussi « Lancer des vidéos » dans l'Accueil parent.
+- **Secours de la nuit** (La nuit › Veilleuse, désactivé par défaut) : si l'enfant se réveille bien trop tôt, appui long
+  sur la lune puis « Lancer des histoires » (au hasard, en nombre choisi ou sans limite) ou « Lancer des vidéos ». À la
+  fin, retour à la veilleuse et le son de la nuit repart. Aussi dans l'Accueil parent pendant la nuit.

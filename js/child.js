@@ -1,10 +1,11 @@
 // Écrans de l'enfant : accueil, choix des histoires, lecture, moments, nuit, réveil.
-import { ctx, esc, go, render, save, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake } from './ctx.js';
+import { ctx, esc, go, render, save, startRitual, nextStep, momentInfo, nightPhase, endNight, enterNight, toMin, keepAwake, freeDone } from './ctx.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, momentAnimal, sleepAnimal, storyLength, DONE_SAY, momentTalk, WORLDS, WORLD_ORDER } from './data.js';
 import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
-import { playable, findItem, playStory } from './narrator.js';
+import { playable, findItem, playStory, randomItems } from './narrator.js';
 import { renderCard } from './cards.js';
+import { ludoReady } from './ludo.js';
 import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
@@ -67,6 +68,8 @@ function nightHoldBtn(cur) {
 const storiesHoldBtn = () => holdBtn('free', 'Lancer les histoires', ICONS.histoire);
 // Pendant le moment « Apprendre » : seulement les histoires pour apprendre.
 const learnHoldBtn = () => holdBtn('learn', 'Lancer « Apprendre »', ICONS.star);
+// Pendant le moment « Vidéos » (Ludothèque activée et pas vide) : les grands lancent les vidéos.
+const videoHoldBtn = () => (ludoReady() ? holdBtn('video', 'Lancer les vidéos', ICONS.tv) : '');
 let nhT = null, nhB = null;
 function nhStop() { clearTimeout(nhT); nhT = null; if (nhB) nhB.classList.remove('holding'); nhB = null; }
 document.addEventListener('pointerdown', (e) => {
@@ -130,6 +133,7 @@ function clockHome() {
         ${!waiting && info.asleep ? nightHoldBtn(cur) : ''}
         ${!waiting && cur.type === 'histoire' ? storiesHoldBtn() : ''}
         ${!waiting && cur.type === 'apprendre' ? learnHoldBtn() : ''}
+        ${!waiting && cur.type === 'video' ? videoHoldBtn() : ''}
       </div>
     </div>
     <ol class="day-strip" aria-label="Ma journée">
@@ -282,8 +286,8 @@ ctx.actions['pick-story'] = (b) => {
 };
 ctx.actions['pick-back'] = () => {
   pickState = { sel: [], tab: 'toutes' };
-  if (ctx.ritual) { ctx.ritual = null; stopAmbience(); }
-  go('home');
+  if (ctx.ritual) { ctx.ritual = null; stopAmbience(); go('home'); return; }
+  freeDone();
 };
 ctx.actions['pick-go'] = () => {
   const ids = pickState.sel.slice();
@@ -308,7 +312,7 @@ ctx.screens.player = {
       ${parentCorner('#221A30', '#D9A93F', 0.35)}
       <div class="player-art ${story.cards ? 'learn' : ''}" id="learn-stage">${story.cards ? `<div class="learn-wait">${animalSVG(story.animal || 'singe', { size: 200, cls: 'hop' })}</div>` : animalSVG(story.animal || 'hibou', { size: 300, cls: 'breathe' })}</div>
       <div class="player-info">
-        <span class="muted-warm">Histoire ${p.i + 1} sur ${chosen.length}</span>
+        <span class="muted-warm">${ctx.free && ctx.free.endless ? `Histoire ${p.i + 1} · sans limite` : `Histoire ${p.i + 1} sur ${chosen.length}`}</span>
         <h1>${esc(story.title)}</h1>
         <span class="voice-line fam">${icon(ICONS.coeur, 24)}Racontée par <strong>${esc(story.voice)}</strong>${story.minutes ? ` · environ ${story.minutes} min` : ''}</span>
         <div class="bar"><div class="bar-fill" id="prog"></div></div>
@@ -348,9 +352,15 @@ ctx.screens.player = {
 };
 // Après une histoire (finie ou passée) : la suivante, sinon la suite du rituel (la nuit), sinon l'accueil.
 function afterStory(i, chosen) {
+  // Sans limite (secours de la nuit) : on ajoute d'autres histoires au hasard, sans répéter la dernière.
+  if (i + 1 >= chosen.length && !ctx.ritual && ctx.free && ctx.free.endless) {
+    const more = randomItems(ctx.s, 3, ctx.free.pool || 'sleep');
+    if (more.length > 1 && more[0] === chosen[chosen.length - 1]) more.push(more.shift());
+    more.forEach((k) => chosen.push(k));
+  }
   if (i + 1 < chosen.length) go('player', { i: i + 1 });
   else if (ctx.ritual) nextStep();
-  else go('home');
+  else freeDone();
 }
 let curPlay = null;
 /** Passer à l'histoire suivante (panneau « Pour les grands »). */
@@ -373,6 +383,7 @@ export function sleepNow() {
   if (player) player.stop();
   player = null;
   if (ctx.ritual) { ctx.ritual.idx = ctx.ritual.steps.length - 2; return nextStep(); }
+  if (ctx.night) return freeDone(); // secours de la nuit : retour à la veilleuse
   const { cur } = currentSlot(ctx.s);
   enterNight(cur.type === 'sieste' && ctx.s.schedule.nap.on ? 'sieste' : 'soir');
 }

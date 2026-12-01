@@ -1,6 +1,7 @@
 // Espace parent : code, tableau de bord et réglages.
 import { ctx, esc, go, render, save, uid, fmtDur, sleepCheck, nextStep, launchNight, endNight, toMin, fromMin, awakeState } from './ctx.js';
-import { checkInbox, inboxCount } from './voix.js';
+import { checkInbox, inboxCount, videoInbox } from './voix.js';
+import { openVideoLaunch, ludoReady, ludoOn, rescueVideos, rescueStories } from './ludo.js';
 import { daySlots, currentSlot, setOverride, moveSlot } from './clock.js';
 import { editMoment } from './moment-edit.js';
 import { ANIMALS, PALETTES, ICONS, MOMENTS, SOUNDS, CLOCK_TYPES, momentAnimal, storyMinutes, storyLength, WORLDS, WORLD_ORDER, sleepAnimal } from './data.js';
@@ -44,7 +45,7 @@ ctx.actions['pin-key'] = async (b) => {
   if (v === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += v;
   if (pin.length < 4) return render();
   if (pinMode === 'enter') {
-    if (pin === ctx.s.access.pin) { pin = ''; if (pinThen) { const t = pinThen; pinThen = null; go('home'); openLaunch(t); } else go('p-home'); }
+    if (pin === ctx.s.access.pin) { pin = ''; if (pinThen) { const t = pinThen; pinThen = null; go(ctx.night ? 'night' : 'home'); openAny(t); } else go('p-home'); }
     else { pin = ''; render(); document.getElementById('pin-box').classList.add('shake'); }
   } else if (pinMode === 'set') { pinFirst = pin; pin = ''; go('pin', { mode: 'confirm' }); }
   else {
@@ -52,7 +53,7 @@ ctx.actions['pin-key'] = async (b) => {
     else { pin = ''; toast('Les deux codes ne sont pas identiques'); go('pin', { mode: 'set' }); }
   }
 };
-ctx.actions['pin-cancel'] = () => { pin = ''; pinThen = null; go(pinMode === 'enter' ? 'home' : 'p-access'); };
+ctx.actions['pin-cancel'] = () => { pin = ''; pinThen = null; go(pinMode === 'enter' ? (ctx.night ? 'night' : 'home') : 'p-access'); };
 
 function enterParentSpace() {
   if (ctx.s.access.pin) go('pin', { mode: 'enter' }); else go('p-home');
@@ -75,6 +76,11 @@ export function openParent() {
     acts.push(['qs-next', ICONS.next, `Passer à « ${esc(next.info.label)} »`, next.id]);
   }
   if (!ctx.night && !ctx.ritual) acts.push(['qs-night', ICONS.nuit, sleepTypeNow(ctx.s) === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit']);
+  // Secours de la nuit (enfant réveillé bien trop tôt), si les parents l'ont activé.
+  if (ctx.night && ['night', 'wake'].includes(ctx.route)) {
+    if (rescueStories() && playable(ctx.s, 'sleep').length) acts.push(['qs-rescue', ICONS.histoire, 'Lancer des histoires']);
+    if (rescueVideos()) acts.push(['qs-videos', ICONS.tv, 'Lancer des vidéos']);
+  }
   const el = document.createElement('div');
   el.className = 'modal-wrap quick-sheet';
   el.innerHTML = `<div class="modal qs">
@@ -95,6 +101,8 @@ export function openParent() {
     else if (a === 'qs-sleep') sleepNow();
     else if (a === 'qs-skip') skipStory();
     else if (a === 'qs-night') askLaunch(sleepTypeNow(ctx.s));
+    else if (a === 'qs-rescue') askLaunch('rescue');
+    else if (a === 'qs-videos') askLaunch('video-night');
     else if (a === 'qs-parent') enterParentSpace();
   });
 }
@@ -138,6 +146,8 @@ ctx.screens['p-home'] = {
         <div class="home-actions-grid">
           <button type="button" class="home-act" data-act="go-night">${icon(ICONS.nuit, 34)}<strong>Revenir à la nuit</strong></button>
           <button type="button" class="home-act" data-act="open-launch" data-v="${ctx.night.type === 'sieste' ? 'sieste' : 'soir'}">${icon(ICONS.histoire, 34)}<strong>Histoires puis nuit</strong></button>
+          ${rescueStories() && playable(s, 'sleep').length ? `<button type="button" class="home-act" data-act="open-launch" data-v="rescue">${icon(ICONS.histoire, 34)}<strong>Histoires de secours</strong></button>` : ''}
+          ${rescueVideos() ? `<button type="button" class="home-act" data-act="open-video" data-v="night">${icon(ICONS.tv, 34)}<strong>Vidéos de secours</strong></button>` : ''}
           <button type="button" class="home-act warn" data-act="stop-night">${icon(ICONS.sun, 34)}<strong>Arrêter la nuit</strong></button>
         </div>`;
     } else if (ctx.ritual) {
@@ -151,10 +161,12 @@ ctx.screens['p-home'] = {
       const clock = s.clock.on ? currentSlot(s) : null;
       const stars = Object.keys((s.rewards && s.rewards.done[dayKey()]) || {}).length;
       const mail = inboxCount();
-      main = `${mail ? `<button type="button" class="home-mail" data-go="p-voix">${icon(ICONS.coeur, 30)}<span><strong>${mail > 1 ? mail + ' nouvelles histoires' : 'Une nouvelle histoire'} enregistrée${mail > 1 ? 's' : ''} par un proche</strong><span>Écoutez-la, puis ajoutez-la pour ${name}</span></span>${icon(ICONS.next, 24)}</button>` : ''}${guideCard(s)}<button type="button" class="home-big" data-act="open-launch" data-v="${type}">${icon(ICONS.nuit, 46)}<span><strong>${type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</strong><span>Quelques questions, puis ${type === 'sieste' ? 'la sieste' : 'la nuit'} commence toute seule</span></span></button>
+      const vmail = ludoOn() ? videoInbox().length : 0;
+      main = `${vmail ? `<button type="button" class="home-mail" data-go="p-ludo">${icon(ICONS.tv, 30)}<span><strong>${vmail > 1 ? vmail + ' vidéos reçues' : 'Une vidéo reçue'} pour la Ludothèque</strong><span>Acceptez-la (ou non) pour ${name}</span></span>${icon(ICONS.next, 24)}</button>` : ''}${mail ? `<button type="button" class="home-mail" data-go="p-voix">${icon(ICONS.coeur, 30)}<span><strong>${mail > 1 ? mail + ' nouvelles histoires' : 'Une nouvelle histoire'} enregistrée${mail > 1 ? 's' : ''} par un proche</strong><span>Écoutez-la, puis ajoutez-la pour ${name}</span></span>${icon(ICONS.next, 24)}</button>` : ''}${guideCard(s)}<button type="button" class="home-big" data-act="open-launch" data-v="${type}">${icon(ICONS.nuit, 46)}<span><strong>${type === 'sieste' ? 'Lancer la sieste' : 'Lancer la nuit'}</strong><span>Quelques questions, puis ${type === 'sieste' ? 'la sieste' : 'la nuit'} commence toute seule</span></span></button>
         <div class="home-actions-grid">
           ${clock ? `<button type="button" class="home-act" data-act="ov-next" data-v="${esc(clock.next.id)}">${icon(ICONS.next, 34)}<strong>Passer à « ${esc(clock.next.info.label)} »</strong></button>` : ''}
           <button type="button" class="home-act" data-act="free-stories">${icon(ICONS.histoire, 34)}<strong>Lancer des histoires</strong></button>
+          ${ludoReady() ? `<button type="button" class="home-act" data-act="open-video" data-v="day">${icon(ICONS.tv, 34)}<strong>Lancer des vidéos</strong></button>` : ''}
         </div>
         ${clock ? `<div class="home-now"><span>L’écran de ${name} : <strong>${esc(clock.cur.info.label)}</strong>${clock.override ? ' (choisi par vous)' : ''}${stars ? ` · ${'★'.repeat(Math.min(stars, 8))} aujourd’hui` : ''}</span>
           ${clock.override ? '<button type="button" class="link-btn small" data-act="ov-clear">Revenir à l’horaire</button>' : ''}
@@ -165,8 +177,8 @@ ctx.screens['p-home'] = {
   },
   mount() {
     // Courrier des proches : relevé discret (au plus une fois par minute), sans rien afficher si hors ligne.
-    const before = inboxCount();
-    checkInbox(false).then(() => { if (ctx.route === 'p-home' && inboxCount() !== before) render(); });
+    const before = inboxCount(), vbefore = videoInbox().length;
+    checkInbox(false).then(() => { if (ctx.route === 'p-home' && (inboxCount() !== before || videoInbox().length !== vbefore)) render(); });
   },
 };
 // « Fait aujourd'hui » : le parent peut annuler un moment marqué fait par erreur (le bouton revient pour l'enfant).
@@ -194,9 +206,16 @@ ctx.actions['stop-night'] = () => confirmBox('Arrêter la nuit ? L’écran revi
 
 // ---------- Lancer la nuit : assistant pas à pas (js/launch.js) ----------
 ctx.actions['open-launch'] = (b) => openLaunch(b.dataset.v);
+ctx.actions['open-video'] = (b) => openVideoLaunch(b.dataset.v);
+// Vidéos (moment « Vidéos », ou secours la nuit) ou histoires.
+function openAny(type) {
+  if (type === 'video') return openVideoLaunch('day');
+  if (type === 'video-night') return openVideoLaunch('night');
+  openLaunch(type);
+}
 // Depuis l'écran de l'enfant : code parent d'abord s'il y en a un.
 export function askLaunch(type) {
-  if (ctx.s.access.pin) { pinThen = type; go('pin', { mode: 'enter' }); } else openLaunch(type);
+  if (ctx.s.access.pin) { pinThen = type; go('pin', { mode: 'enter' }); } else openAny(type);
 }
 ctx.actions['ask-launch'] = (b) => askLaunch(b.dataset.v);
 
@@ -416,6 +435,11 @@ ctx.screens['p-night'] = {
         ${toggle('night.showClock', n.showClock !== false, 'Afficher l’heure', 'Toute petite et discrète sous l’animal, pour les parents (en mode tout noir : seulement quand on touche l’écran)')}
         ${toggle('night.fade', n.fade, 'Extinction progressive', 'La lumière baisse doucement pendant les histoires')}
       </div>
+      <div class="card list"><strong class="card-head">Secours de la nuit</strong>
+        <span class="muted small">Si ${childName()} se réveille bien trop tôt et que rien n’y fait : appui long sur la lune, puis lancez des histoires ou des vidéos. À la fin, la veilleuse et le son de la nuit reviennent.</span>
+        ${toggle('rescue.stories', !!ctx.s.rescue.stories, 'Histoires de secours', 'Au hasard, en nombre choisi ou sans limite')}
+        ${ludoOn() ? toggle('rescue.videos', !!ctx.s.rescue.videos, 'Vidéos de secours', ludoReady() ? 'Les vidéos de la Ludothèque, avec la durée de votre choix' : 'Ajoutez d’abord des vidéos dans la Ludothèque') : '<span class="muted small">Vidéos de secours : activez d’abord la <button type="button" class="link-btn small" data-go="p-ludo">Ludothèque</button>.</span>'}
+      </div>
       <div class="card"><strong>Écran toujours allumé, jour et nuit</strong>
         <span>Lunoo empêche la tablette de se mettre en veille tant que l’appli est ouverte${awakeState.method === 'wakelock' ? ' (actif)' : (awakeState.method === 'vidéo' ? ' (actif, méthode de secours)' : ' (s’active au premier toucher)')}.</span>
         <span class="muted small">Pour être tranquille : laissez la tablette branchée. Sur iPad, réglez aussi Réglages › Luminosité et affichage › Verrouillage automatique sur « Jamais ». Sur Android, mettez la mise en veille de l’écran au maximum.</span></div>
@@ -596,7 +620,7 @@ ctx.screens['p-clock'] = {
           <div class="ck-list" data-reorder="day">${rows}</div>
           ${sc.wakeWeekend !== sc.wakeWeek ? `<span class="muted small">Le week-end, les moments du matin sont décalés avec le réveil (${sc.wakeWeekend}).</span>` : ''}
           <span class="label">Ajouter un moment</span>
-          <div class="chips">${Object.entries(CLOCK_TYPES).filter(([id]) => id !== 'reveil' && id !== 'sieste' && id !== 'perso').map(([id, t]) => `<button type="button" class="chip dashed" data-act="ck-add" data-v="${id}">${icon(ICONS[t.icon] || ICONS.clock, 18)}${t.label}</button>`).join('')}
+          <div class="chips">${Object.entries(CLOCK_TYPES).filter(([id]) => id !== 'reveil' && id !== 'sieste' && id !== 'perso' && (id !== 'video' || ludoOn())).map(([id, t]) => `<button type="button" class="chip dashed" data-act="ck-add" data-v="${id}">${icon(ICONS[t.icon] || ICONS.clock, 18)}${t.label}</button>`).join('')}
             <button type="button" class="chip dashed strong" data-act="ck-add" data-v="perso">${icon(ICONS.plus, 18)}Autre : je crée le mien</button></div>
         </div>
         <div class="side-preview"><span class="label">En ce moment</span>

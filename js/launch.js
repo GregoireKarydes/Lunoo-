@@ -16,7 +16,9 @@ let el = null;  // fenêtre affichée
 
 const name = () => esc(ctx.s.child.name || 'l’enfant');
 const dodo = () => (W.type === 'sieste' ? 'la sieste' : 'la nuit');
-const isFree = () => W.type === 'free' || W.type === 'learn';
+const isFree = () => W.type === 'free' || W.type === 'learn' || W.type === 'rescue';
+// Secours de la nuit : « au hasard » peut aussi être sans limite (jusqu'à ce qu'un parent arrête).
+const infOk = () => W.mode === 'child' || W.type === 'rescue';
 // Histoires proposées : « Apprendre » pour le moment Apprendre, sinon celles pour s'endormir.
 const pool = () => (W && W.type === 'learn' ? 'learn' : 'sleep');
 const COUNTS = [1, 2, 3, 4, 5];
@@ -26,14 +28,15 @@ const COUNTS = [1, 2, 3, 4, 5];
  * type : 'soir' | 'sieste' (histoires puis la nuit) ou 'free' (histoires seules, puis retour à l'accueil).
  */
 export function openLaunch(type = 'soir') {
-  type = ['sieste', 'free', 'learn'].includes(type) ? type : 'soir';
+  type = ['sieste', 'free', 'learn', 'rescue'].includes(type) ? type : 'soir';
   const saved = (ctx.s.launch && ctx.s.launch[type]) || {};
   const known = new Set(playable(ctx.s, 'all').map((x) => x.key));
-  W = { type, mode: saved.mode || 'child', count: saved.count == null ? (type === 'sieste' ? 1 : 2) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', world: 'all', withLearn: false };
+  const rescue = type === 'rescue';
+  W = { type, mode: saved.mode || (rescue ? 'random' : 'child'), count: saved.count == null ? (type === 'sieste' ? 1 : (rescue ? 0 : 2)) : saved.count, ids: (saved.ids || []).filter((id) => known.has(id)), hist: [], edit: false, voice: 'all', len: 'all', world: 'all', withLearn: false };
   if (W.mode === 'pick' && !W.ids.length) W.mode = 'child';
   { const lk = new Set(playable(ctx.s, 'learn').map((x) => x.key)); W.withLearn = type !== 'learn' && W.ids.some((k) => lk.has(k)); }
   if (isFree() && W.mode === 'none') W.mode = 'child';
-  if (W.mode === 'random' && !W.count) W.count = 2;
+  if (W.mode === 'random' && !W.count && type !== 'rescue') W.count = 2;
   W.step = saved.done ? 'recap' : 'stories';
   if (!el) {
     el = document.createElement('div');
@@ -70,7 +73,7 @@ const countLabel = (n) => (n ? `${n} histoire${n > 1 ? 's' : ''}` : 'sans limite
 function storiesTxt() {
   if (!playable(ctx.s, pool()).length) return 'Pas encore d’histoire enregistrée';
   if (W.mode === 'child') return `${name()} choisit ${W.count ? countLabel(W.count) : 'ses histoires, sans limite'}`;
-  if (W.mode === 'random') return `${countLabel(W.count)} au hasard`;
+  if (W.mode === 'random') return W.count ? `${countLabel(W.count)} au hasard` : 'Au hasard, sans limite (jusqu’à ce que vous arrêtiez)';
   if (W.mode === 'none' || !W.ids.length) return 'Sans histoire';
   const st = playable(ctx.s, 'all');
   const min = W.ids.reduce((t, id) => t + ((st.find((x) => x.key === id) || {}).minutes || 0), 0);
@@ -124,7 +127,7 @@ function body() {
   const items = playable(s, pool());
   switch (W.step) {
     case 'stories': return {
-      q: isFree() ? 'Qui choisit les histoires ?' : 'Des histoires avant de dormir ?',
+      q: W.type === 'rescue' ? 'Des histoires pour se rendormir' : (isFree() ? 'Qui choisit les histoires ?' : 'Des histoires avant de dormir ?'),
       html: !items.length ? `${noStories()}${isFree() ? '' : `<div class="wz-grid g1">${tile('data-w="mode" data-v="none"', `${icon(ICONS.nuit, 34)}<strong>Pas d’histoire ce soir</strong><span>${dodo()} tout de suite</span>`, false)}</div>`}`
         : `<div class="wz-grid ${isFree() ? 'g3' : 'g4'}">
         ${tile('data-w="mode" data-v="child"', `${icon(ICONS.histoire, 40)}<strong>${name()} choisit</strong><span>sur la tablette, en touchant les images</span>`, W.mode === 'child')}
@@ -137,8 +140,8 @@ function body() {
       const child = W.mode === 'child';
       return {
         q: child ? `Combien d’histoires pour ${name()} ?` : 'Combien d’histoires au hasard ?',
-        sub: child ? `${name()} les choisit sur l’écran en touchant les images. Tout en haut : « sans limite ».` : `Parmi les ${recordedStoryCount(s, pool())} histoires qui ont une voix.`,
-        html: `${arrowCount((d) => `data-w="count-step" data-v="${d}"`, W.count, child, true)}${stockWarning()}`,
+        sub: child ? `${name()} les choisit sur l’écran en touchant les images. Tout en haut : « sans limite ».` : `Parmi les ${recordedStoryCount(s, pool())} histoires qui ont une voix.${W.type === 'rescue' ? ' Tout en haut : « sans limite », jusqu’à ce que vous arrêtiez.' : ''}`,
+        html: `${arrowCount((d) => `data-w="count-step" data-v="${d}"`, W.count, infOk(), true)}${stockWarning()}`,
         foot: fastFoot('count-ok'),
       };
     }
@@ -262,7 +265,7 @@ function launchNow() {
   persist(true);
   const type = W.type, plan = { mode: W.mode, ids: [...W.ids], count: W.count };
   close();
-  if (type === 'free' || type === 'learn') launchStories(plan, type); else launchNight(type, plan);
+  if (type === 'free' || type === 'learn' || type === 'rescue') launchStories(plan, type); else launchNight(type, plan);
 }
 
 function onClick(e) {
@@ -282,12 +285,12 @@ function onClick(e) {
     case 'mode':
       W.mode = v;
       if (v === 'pick') return to('pick');
-      if (v === 'random' && !W.count) W.count = 2;
+      if (v === 'random' && !W.count && W.type !== 'rescue') W.count = 2;
       if (v === 'child' || v === 'random') return to('count');
       persist();
       return after('sound');
     case 'count': W.count = Number(v); return draw();
-    case 'count-step': W.count = nextCount(W.count, Number(v), W.mode === 'child'); return draw();
+    case 'count-step': W.count = nextCount(W.count, Number(v), infOk()); return draw();
     case 'go-fast': return launchNow();
     case 'count-ok': persist(); return after('sound');
     case 'story': {

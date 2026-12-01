@@ -90,6 +90,11 @@ export function defaultSettings() {
     voices: {},        // storyId -> [ { id, voice, pages, date, from } ] : une entrée par voix de proche
     recordings: {},    // ancien format, migré vers voices au démarrage
     night: { mode: 'off', level: 5, tint: 'ambre', touchShow: true, fade: true },
+    // Secours de la nuit (enfant réveillé bien trop tôt) : le parent peut lancer des histoires ou des vidéos.
+    rescue: { stories: false, videos: false },
+    // Ludothèque : vidéos YouTube choisies par les parents. videos : [ { id, vid, title, from, date } ].
+    // launch : derniers choix au lancement, le jour (day) et la nuit (night). mins = 0 : jusqu'à ce qu'un parent arrête.
+    ludo: { on: false, videos: [], launch: { day: { mode: 'random', ids: [], mins: 20 }, night: { mode: 'random', ids: [], mins: 0 } } },
     sound: { type: 'pluie', vol: 30, cap: 40, dur: 20, fade: true },
     wake: { anim: 'soleil', soon: true, offAfter: 15 },
     access: { corner: 'hd', hold: 3, pin: null },

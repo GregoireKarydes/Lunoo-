@@ -125,10 +125,10 @@ const step = (n, title, body) => `<div class="voix-step"><span class="voix-n">${
 // ================= Côté tablette =================
 
 // ---------- Boîte aux lettres : les histoires reçues ----------
-const inbox = { state: 'idle', items: [], error: '', at: 0 };
+const inbox = { state: 'idle', items: [], videos: [], error: '', at: 0 };
 const itemText = {};   // item -> contenu déchiffré (évite de retélécharger)
 
-async function ensureBox() {
+export async function ensureBox() {
   if (!relayOn() || ctx.s.boite) return false;
   ctx.s.boite = await newBox();
   await save();
@@ -140,7 +140,10 @@ export async function checkInbox(force) {
   if (!force && Date.now() - inbox.at < 60000) return inbox;
   inbox.state = 'loading';
   try {
-    inbox.items = await listBox(ctx.s.boite);
+    // La même boîte reçoit les histoires et les vidéos de la Ludothèque (meta.kind = 'video').
+    const all = await listBox(ctx.s.boite);
+    inbox.items = all.filter((x) => !(x.meta && x.meta.kind === 'video'));
+    inbox.videos = all.filter((x) => x.meta && x.meta.kind === 'video');
     inbox.state = 'ok'; inbox.error = '';
   } catch (e) {
     inbox.state = 'error';
@@ -150,6 +153,14 @@ export async function checkInbox(force) {
   return inbox;
 }
 export const inboxCount = () => inbox.items.length;
+/** Vidéos reçues pour la Ludothèque, en attente d'accord. */
+export const videoInbox = () => inbox.videos;
+export const inboxState = () => inbox;
+/** Retire une vidéo reçue de la boîte (acceptée ou refusée). */
+export async function dropVideoItem(item) {
+  await deleteItem(ctx.s.boite, item);
+  inbox.videos = inbox.videos.filter((x) => x.item !== item);
+}
 
 function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
@@ -379,7 +390,7 @@ ctx.actions['voix-newlink'] = async () => {
   if (inbox.items.length && !(await confirmBox(`${inbox.items.length} histoire(s) reçue(s) n’ont pas encore été ajoutées et seront perdues. Continuer ?`, 'Continuer'))) return;
   try { await closeBox(old); } catch (e) { toast('Le relais ne répond pas : réessayez avec Internet.'); return; }
   ctx.s.boite = await newBox();
-  inbox.items = []; inbox.state = 'ok'; inbox.at = Date.now();
+  inbox.items = []; inbox.videos = []; inbox.state = 'ok'; inbox.at = Date.now();
   await save();
   toast('C’est fait : les anciens liens ne marchent plus.');
   render();

@@ -151,17 +151,20 @@ export function startRitual(type) {
 function startStories(kind, plan) {
   // kind 'learn' : seulement les histoires « Apprendre » (en journée). Sinon : les histoires pour s'endormir.
   // Le parent peut choisir lui-même des histoires « Apprendre » le soir (mode « Je choisis »).
+  // kind 'rescue' : secours de la nuit (histoires pour s'endormir, puis retour à la veilleuse).
   const pool = kind === 'learn' ? 'learn' : 'sleep';
-  const free = kind === 'free' || kind === 'learn';
+  const free = kind === 'free' || kind === 'learn' || kind === 'rescue';
   const items = playable(ctx.s, plan && plan.mode === 'pick' ? 'all' : pool);
-  const done = () => (free ? go('home') : enterNight(kind));
+  const done = () => (free ? freeDone() : enterNight(kind));
   if (!plan || plan.mode === 'none' || !items.length) return done();
   let ids = [];
   if (plan.mode === 'child') return go('pick', { max: plan.count || 0, free, pool });
-  if (plan.mode === 'random') ids = randomItems(ctx.s, Math.max(1, plan.count || 1), pool);
+  // Au hasard « sans limite » (secours de la nuit) : les histoires s'enchaînent jusqu'à ce qu'un parent arrête.
+  const endless = plan.mode === 'random' && !plan.count;
+  if (plan.mode === 'random') ids = randomItems(ctx.s, endless ? 3 : plan.count, pool);
   else { const known = new Set(items.map((x) => x.key)); ids = (plan.ids || []).filter((k) => known.has(k)); }
   if (!ids.length) return done();
-  if (free) ctx.free = { chosen: ids }; else ctx.ritual.chosen = ids;
+  if (free) ctx.free = { chosen: ids, endless, pool }; else ctx.ritual.chosen = ids;
   go('player', { i: 0 });
 }
 
@@ -183,7 +186,22 @@ export function launchStories(plan, kind = 'free') {
   setBedMuted(false);
   ctx.ritual = null;
   ctx.free = { chosen: [] };
-  startStories(kind === 'learn' ? 'learn' : 'free', plan);
+  if (ctx.night) stopAmbience(true); // secours de la nuit : le son de la nuit reprendra après
+  startStories(['learn', 'rescue'].includes(kind) ? kind : 'free', plan);
+}
+
+/**
+ * Fin des histoires seules (ou des vidéos) : retour à l'accueil, ou à la veilleuse si c'est la nuit
+ * (secours d'un enfant réveillé trop tôt) : le son de la nuit repart pour aider à se rendormir.
+ */
+export function freeDone() {
+  ctx.free = null;
+  if (ctx.night) {
+    if (nightPhase() === 'wake') return go('wake');
+    startAmbience(ctx.s.sound);
+    return go('night');
+  }
+  go('home');
 }
 
 export function nextStep() {

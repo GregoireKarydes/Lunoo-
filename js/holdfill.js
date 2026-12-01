@@ -35,7 +35,7 @@ function bigShow(p) {
   big.querySelector('.hb-bar i').style.width = (p * 100).toFixed(1) + '%';
   setDash(big.querySelector('.fg'), 327 * (1 - p));
   big.classList.toggle('done', p >= 1);
-  big.classList.toggle('dark', !!document.querySelector('.screen.night, .screen.soon, .screen.player, .studio'));
+  big.classList.toggle('dark', !!document.querySelector('.screen.night, .screen.soon, .screen.player, .screen.ludo-play, .studio'));
 }
 function bigHide() { if (big) big.classList.remove('on', 'done'); }
 

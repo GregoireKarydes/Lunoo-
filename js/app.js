@@ -19,6 +19,7 @@ import './reorder.js';
 import './voix.js';
 import './tour.js';
 import { remoteFromHash } from './voix.js';
+import { videoRemoteFromHash } from './ludo.js';
 import { defaultSettings } from './store.js';
 
 ctx.root = document.getElementById('app');
@@ -170,6 +171,14 @@ setInterval(async () => {
 async function boot() {
   initUpdates(() => { if (ctx.route === 'p-access') render(); });
   // Lien « voix d'un proche » ouvert sur un téléphone : mode enregistreur, sans toucher aux réglages.
+  // Lien « envoyer une vidéo » (Ludothèque) ouvert sur le téléphone d'un parent : même principe.
+  const vremote = videoRemoteFromHash();
+  if (vremote) {
+    ctx.remote = vremote;
+    ctx.s = defaultSettings();
+    ctx.s.child.name = vremote.child || 'l’enfant';
+    return go('lv-send');
+  }
   const remote = remoteFromHash();
   if (remote) {
     ctx.remote = remote;

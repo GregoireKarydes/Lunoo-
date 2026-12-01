@@ -36,7 +36,7 @@ export function editMoment(slot, { isNew = false, canDelete = false } = {}) {
           <div class="me-ptext"><strong>${esc(info.label)}</strong><span>${esc(info.say)}</span></div>
         </div>
         ${isNew && perso ? '' : `<label class="me-field"><span class="label">Type de moment</span>
-          <select class="input" id="me-type">${Object.entries(CLOCK_TYPES).filter(([k]) => !['reveil', 'sieste'].includes(k))
+          <select class="input" id="me-type">${Object.entries(CLOCK_TYPES).filter(([k]) => !['reveil', 'sieste'].includes(k) && (k !== 'video' || d.type === 'video' || (ctx.s.ludo && ctx.s.ludo.on)))
             .map(([k, t]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${k === 'perso' ? 'Autre (je crée le mien)' : t.label}</option>`).join('')}</select>
           ${perso ? '' : '<span class="muted small">Les champs vides gardent le texte proposé.</span>'}</label>`}
         ${GARDE_TYPES.includes(d.type) ? `<fieldset class="me-set"><legend class="label">Où va ${childName} ?</legend>

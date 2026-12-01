@@ -55,7 +55,7 @@ export const MOMENT_ANIMALS = {
   reveil: 'coq', manger: 'ours', douche: 'grenouille', bain: 'canard', dents: 'castor',
   habiller: 'pingouin', jeu: 'chien', ecole: 'renard', creche: 'lapin', nounou: 'ours', sortie: 'lapin', calme: 'chat',
   perso: 'renard',
-  histoire: 'mouton', apprendre: 'singe', sieste: 'chat', dodo: 'hibou', nuit: 'hibou', soon: 'hibou', libre: 'renard',
+  histoire: 'mouton', apprendre: 'singe', video: 'lapin', sieste: 'chat', dodo: 'hibou', nuit: 'hibou', soon: 'hibou', libre: 'renard',
 };
 export const momentAnimal = (kind) => MOMENT_ANIMALS[kind] || 'renard';
 
@@ -90,6 +90,8 @@ export const CLOCK_TYPES = {
   calme: { label: 'Calme', say: 'Un moment tout calme', bg: '#D7EFE3', icon: 'calme' },
   histoire: { label: 'Histoire', say: "C'est l'heure de l'histoire", bg: '#E6E3FA', icon: 'histoire' },
   apprendre: { label: 'Apprendre', say: "C'est l'heure d'apprendre en s'amusant !", bg: '#FFF3E0', icon: 'star' },
+  // Ludothèque : les vidéos choisies par les parents (ce moment n'est proposé que si la Ludothèque est activée).
+  video: { label: 'Vidéos', say: "C'est l'heure des vidéos !", bg: '#E3ECFB', icon: 'tv' },
   sieste: { label: 'Sieste', say: "C'est l'heure de la sieste", bg: '#2E3270', dark: true, asleep: true, icon: 'nuit' },
   dodo: { label: 'Dodo', say: "C'est l'heure de dormir", bg: '#1F2250', dark: true, asleep: true, icon: 'nuit' },
   // Moment inventé par le parent : son nom, sa phrase, son pictogramme, son animal et sa couleur.
@@ -199,6 +201,7 @@ export const ICONS = {
   ballon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 3v18M3 12h18M5.6 5.6c3.5 3.5 9.3 3.5 12.8 0M5.6 18.4c3.5-3.5 9.3-3.5 12.8 0',
   peinture: 'M18 3l3 3-9 9-3-3zM9 12l-3 3c-2 2-1 4-3 6 3 0 5-.5 6.5-2l2.5-2.5',
   medecin: 'M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z',
+  tv: 'M3 7h18v12H3zM8 3l4 4 4-4M10.5 10.5v5l4-2.5z',
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
 };
@@ -313,6 +316,10 @@ const TALK = {
   histoire: [
     'C’est l’heure de l’histoire, {P}. Installe-toi bien confortablement.',
     'Le mouton connaît plein d’histoires. Tout le monde est bien installé ?',
+  ],
+  video: [
+    'C’est l’heure des vidéos, {P} ! Un grand va les lancer pour toi.',
+    'Le lapin adore les vidéos. Tu t’installes bien confortablement ?',
   ],
   apprendre: [
     'C’est l’heure d’apprendre, {P} ! On va découvrir plein de choses en s’amusant.',

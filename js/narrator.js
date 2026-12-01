@@ -126,7 +126,7 @@ export function randomItems(s, n, pool = 'sleep') {
 export function cleanStoryRefs(s) {
   let changed = migrateVoices(s);
   const known = new Set(playable(s, 'all').map((x) => x.key));
-  ['soir', 'sieste', 'free', 'learn'].forEach((k) => {
+  ['soir', 'sieste', 'free', 'learn', 'rescue'].forEach((k) => {
     const l = s.launch && s.launch[k];
     if (l && l.ids) { const ids = l.ids.filter((id) => known.has(id)); if (ids.length !== l.ids.length) { l.ids = ids; changed = true; } }
   });
