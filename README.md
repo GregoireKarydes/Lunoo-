@@ -216,3 +216,5 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   fin, retour à la veilleuse et le son de la nuit repart. Aussi dans l'Accueil parent pendant la nuit.
 - **1.28.1** : lecteur vidéo dimensionné en pixels (sur Safari 12, le cadre de la vidéo restait à 0 et l'écran restait
   vide), paramètre `origin` exigé par YouTube, messages clairs pendant le chargement et quand rien ne démarre.
+  Filet de sécurité au démarrage : si l'appli ne s'affiche pas en 8 s, l'erreur s'affiche avec un bouton « Réparer »
+  (vide le cache hors ligne, garde les réglages et les voix).
