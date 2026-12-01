@@ -1548,3 +1548,20 @@ select.input { padding: 0 12px; }
 .lp-bar .lp-sound[hidden] { display: none; }
 /* Étape obligatoire (1.29) */
 .ck-must { display: inline-block; background: #FDE7B0; color: #7A5200; font-weight: 800; font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-right: 6px; vertical-align: 1px; }
+/* Pour dormir / pour apprendre (1.30) */
+.cat-tag { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 9px 2px 7px; line-height: 1.4; }
+.inv-txt .cat-tag, .rv-story-txt .cat-tag { margin-top: 4px; }
+.cat-tag.sleep { background: #E6E3FA; color: #3B3580; }
+.cat-tag.learn { background: #FFE9C2; color: #7A4B00; }
+.inv-cats { margin: 4px 0 6px; }
+.inv-cats .chip b { margin-left: 4px; opacity: .6; }
+.inv-fam, .rv-fam { margin-top: 18px; flex-shrink: 0; }
+.inv-fam-head { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 18px; margin-bottom: 4px; }
+.inv-fam-head > div { display: flex; flex-direction: column; }
+.inv-fam-head strong { font-family: var(--display); font-weight: 600; font-size: 20px; }
+.inv-fam-head span { font-size: 14px; color: var(--muted); }
+.sleep > .inv-fam-head { background: #EEEBFB; color: #2E2A6B; }
+.learn > .inv-fam-head { background: #FFF3E0; color: #6B4300; }
+.sleep > .inv-fam-head svg, .learn > .inv-fam-head svg { flex: none; margin-top: 3px; }
+.rv-fam .rv-list { margin-top: 10px; }
+.cat-tag { white-space: nowrap; }

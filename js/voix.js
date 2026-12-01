@@ -120,6 +120,17 @@ function copyText(t) {
   return Promise.resolve();
 }
 
+// Pour dormir ou pour apprendre : une étiquette visible partout où l'on choisit une histoire.
+export function catTag(st, short) {
+  return st.learn
+    ? `<span class="cat-tag learn">${icon(ICONS.star, 13)}Apprendre${!short && st.level && LEVELS[st.level] ? ' · ' + LEVELS[st.level].label + ' ' + LEVELS[st.level].ages : ''}</span>`
+    : `<span class="cat-tag sleep">${icon(ICONS.nuit, 13)}Pour dormir</span>`;
+}
+const CAT_INFO = {
+  sleep: ['Pour s’endormir', 'Des histoires douces, lues le soir au coucher.'],
+  learn: ['Pour apprendre', 'En journée : des images s’affichent pendant l’histoire (couleurs, chiffres, lettres, langues…).'],
+};
+
 const step = (n, title, body) => `<div class="voix-step"><span class="voix-n">${n}</span><div class="voix-step-body"><strong>${title}</strong>${body}</div></div>`;
 
 // ================= Côté tablette =================
@@ -209,7 +220,7 @@ function receivedBlock() {
 // inv : { step: 1|2|3, name, mode: 'proche' | 'moi', stories: [] }
 let inv = null;
 const NAMES = ['Maman', 'Papa', 'Mamie', 'Papi', 'Tata', 'Tonton', 'Parrain', 'Marraine'];
-function newInvite(storyId, name) { inv = { step: name ? 2 : 1, name: name || '', mode: 'moi', stories: storyId ? [storyId] : [] }; }
+function newInvite(storyId, name) { inv = { step: name ? 2 : 1, name: name || '', mode: 'moi', stories: storyId ? [storyId] : [], cat: 'all' }; }
 
 function inviteMessage() {
   const child = ctx.s.child.name || 'notre enfant';
@@ -239,17 +250,28 @@ function inviteBlock() {
     const row = (st) => { const on = inv.stories.indexOf(st.id) >= 0; const by = st.versions.map((v) => v.voice).join(', '); return `
       <button type="button" class="inv-card ${on ? 'sel' : ''}" aria-pressed="${on}" data-act="inv-story" data-v="${st.id}">
         <span class="inv-cover" style="background:${st.bg}">${animalSVG(st.animal, { size: 60 })}<span class="inv-check">${icon(ICONS.check, 16)}</span></span>
-        <span class="inv-txt"><strong>${esc(st.title)}</strong><span>${st.learn && st.level ? `Apprendre · ${LEVELS[st.level].label} (${LEVELS[st.level].ages})` : storyLength(st.minutes).label} · ${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
+        <span class="inv-txt"><strong>${esc(st.title)}</strong>${catTag(st, true)}<span>${st.learn ? '' : storyLength(st.minutes).label + ' · '}${st.minutes} min</span>${by ? `<em>Déjà racontée par ${esc(by)}</em>` : ''}</span>
       </button>`; };
     const section = (title, list, ico) => `<div class="inv-sec"><h4>${ico || ''}${title}<span>${list.length}</span></h4><div class="inv-grid">${list.map(row).join('')}</div></div>`;
+    // Deux familles : pour s'endormir (par univers) et pour apprendre (par âge). Filtre en haut.
+    const showSleep = inv.cat !== 'learn', showLearn = inv.cat !== 'sleep';
+    const fam = (k, inner) => `<div class="inv-fam ${k}"><div class="inv-fam-head">${icon(k === 'learn' ? ICONS.star : ICONS.nuit, 22)}<div><strong>${CAT_INFO[k][0]}</strong><span>${CAT_INFO[k][1]}</span></div></div>${inner}</div>`;
+    const sleepTodo = todo.filter((x) => !x.learn), learnTodo = todo.filter((x) => x.learn);
+    const sleepPart = sleepTodo.length ? fam('sleep', WORLD_ORDER.filter((w) => w !== 'apprendre' && sleepTodo.some((x) => x.world === w)).map((w) => section(WORLDS[w].label, sleepTodo.filter((x) => x.world === w), `<span class="inv-ico">${animalSVG(WORLDS[w].animal, { size: 28 })}</span>`)).join('')) : '';
+    const learnPart = learnTodo.length ? fam('learn', Object.keys(LEVELS).filter((l) => learnTodo.some((x) => x.level === l)).map((l) => section(`${LEVELS[l].label} · ${LEVELS[l].ages}`, learnTodo.filter((x) => x.level === l))).join('')
+      + (learnTodo.some((x) => !LEVELS[x.level]) ? section('Autres', learnTodo.filter((x) => !LEVELS[x.level])) : '')) : '';
+    const doneShown = done.filter((x) => (x.learn ? showLearn : showSleep));
+    const catChip = (v, label, n) => `<button type="button" class="chip ${inv.cat === v ? 'sel' : ''}" aria-pressed="${inv.cat === v}" data-act="inv-cat" data-v="${v}">${label} <b>${n}</b></button>`;
     body = `<h3>Quelle histoire à lire ?</h3>
       <div class="wz-grid g2">
         <button type="button" class="wz-tile ${inv.mode === 'moi' ? 'sel' : ''}" data-act="inv-mode" data-v="moi">${icon(ICONS.list, 34)}<strong>Je choisis</strong><span>${who} pourra enregistrer seulement l’histoire (ou les histoires) que vous cochez</span></button>
         <button type="button" class="wz-tile ${inv.mode === 'proche' ? 'sel' : ''}" data-act="inv-mode" data-v="proche">${icon(ICONS.famille, 34)}<strong>${who} choisit librement</strong><span>toutes les histoires, autant que l’envie le dit</span></button>
       </div>
       ${inv.mode === 'moi' ? `<div class="inv-list">
-        ${WORLD_ORDER.filter((w) => todo.some((x) => x.world === w)).map((w) => section(WORLDS[w].label, todo.filter((x) => x.world === w), `<span class="inv-ico">${animalSVG(WORLDS[w].animal, { size: 28 })}</span>`)).join('')}
-        ${done.length ? section('Déjà racontées · une autre voix, c’est bien aussi', done) : ''}
+        <div class="chips inv-cats">${catChip('all', 'Toutes', lib.length)}${catChip('sleep', `${icon(ICONS.nuit, 14)}Pour dormir`, lib.filter((x) => !x.learn).length)}${catChip('learn', `${icon(ICONS.star, 14)}Pour apprendre`, lib.filter((x) => x.learn).length)}</div>
+        ${showSleep ? sleepPart : ''}
+        ${showLearn ? learnPart : ''}
+        ${doneShown.length ? section('Déjà racontées · une autre voix, c’est bien aussi', doneShown) : ''}
       </div>` : ''}
       <div class="inv-foot sticky"><button type="button" class="link-btn" data-act="inv-back">${icon(ICONS.back)}Retour</button>
         ${inv.mode === 'moi' ? `<span class="inv-count">${inv.stories.length ? `${inv.stories.length} histoire${inv.stories.length > 1 ? 's' : ''} choisie${inv.stories.length > 1 ? 's' : ''}` : 'Touchez une ou plusieurs histoires'}</span>` : ''}
@@ -325,6 +347,7 @@ ctx.actions['inv-next1'] = () => {
   inv.step = 2; render();
 };
 ctx.actions['inv-mode'] = (b) => { inv.mode = b.dataset.v; render(); };
+ctx.actions['inv-cat'] = (b) => { inv.cat = b.dataset.v; render(); };
 ctx.actions['inv-story'] = (b) => {
   const i = inv.stories.indexOf(b.dataset.v);
   if (i >= 0) inv.stories.splice(i, 1); else inv.stories.push(b.dataset.v);
@@ -450,15 +473,19 @@ ctx.screens['rv-pick'] = {
     const r = ctx.remote, child = { name: r.child };
     const only = (r.stories || []).filter((id) => BUILTIN_STORIES.some((x) => x.id === id));
     const list = (only.length ? BUILTIN_STORIES.filter((x) => only.indexOf(x.id) >= 0) : BUILTIN_STORIES.slice()).sort((a, b) => storyMinutes(a.pages) - storyMinutes(b.pages));
+    const lvOrder = Object.keys(LEVELS);
+    const groups = [['sleep', list.filter((x) => !x.learn)], ['learn', list.filter((x) => x.learn).sort((a, b) => lvOrder.indexOf(a.level) - lvOrder.indexOf(b.level))]].filter((g) => g[1].length);
     return `<div class="screen rv">${remoteHead(2)}<div class="rv-body top">
       <h1>${only.length ? 'Les histoires qu’on vous propose' : 'Choisissez une histoire'}</h1>
       <p class="muted">${only.length ? 'Lisez celle que vous voulez, ou plusieurs, l’une après l’autre.' : 'Les plus courtes sont en haut. Vous lirez une page à la fois.'}</p>
-      <div class="rv-list">${list.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
+      ${groups.map(([k, items]) => `<div class="rv-fam ${k}">
+        ${groups.length > 1 || k === 'learn' ? `<div class="inv-fam-head">${icon(k === 'learn' ? ICONS.star : ICONS.nuit, 22)}<div><strong>${CAT_INFO[k][0]}</strong><span>${CAT_INFO[k][1]}</span></div></div>` : ''}
+        <div class="rv-list">${items.map((s) => { const done = r.doneIds.indexOf(s.id) >= 0; return `
         <button type="button" class="rv-story ${done ? 'done' : ''}" data-go="p-studio" data-p='{"id":"${s.id}"}'>
           <span class="thumb sm" style="background:${s.bg}">${animalSVG(s.animal, { size: 56 })}</span>
-          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong><span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
+          <span class="rv-story-txt"><strong>${esc(storyPage(s.title, child))}</strong>${catTag(s)}<span class="muted small">${done ? '✓ Envoyée, merci !' : `${s.pages.length} pages · environ ${storyMinutes(s.pages)} min`}</span></span>
           ${icon(ICONS.next, 22)}
-        </button>`; }).join('')}</div>
+        </button>`; }).join('')}</div></div>`).join('')}
       <button type="button" class="link-btn small" data-go="rv-hello">Retour</button>
     </div></div>`;
   },

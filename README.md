@@ -229,3 +229,11 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   suite à l'étape suivante, sans attendre son heure. Le moment de dormir n'est jamais retenu.
 - Une étape obligatoire sans bouton « C'est fait ! » affiche « Étape suivante » pour pouvoir la valider.
   Annuler « C'est fait » dans l'Accueil parent la remet à faire.
+
+## Version 1.30 — Pour dormir ou pour apprendre
+
+- Quand on demande une histoire à un proche (étape « Quelle histoire à lire ? ») : filtre Toutes / Pour dormir /
+  Pour apprendre, deux familles bien séparées (« Pour s'endormir » par univers, « Pour apprendre » par âge) et une
+  étiquette sur chaque histoire.
+- Sur le téléphone du proche : la liste est séparée de la même façon, avec l'étiquette « Pour dormir » ou
+  « Apprendre · Petits/Grands » sur chaque histoire.
