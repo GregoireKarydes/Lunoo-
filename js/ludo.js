@@ -348,7 +348,7 @@ ctx.actions['lu-preview'] = (b) => {
   const d = document.createElement('div');
   d.className = 'modal-wrap lu-modal';
   d.innerHTML = `<div class="modal lu-pv" role="dialog" aria-modal="true" aria-label="Aperçu de la vidéo">
-    <div class="lu-pv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?playsinline=1&rel=0&modestbranding=1&autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Aperçu"></iframe></div>
+    <div class="lu-pv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?playsinline=1&rel=0&modestbranding=1&autoplay=1" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen title="Aperçu"></iframe></div>
     <div class="modal-actions">${navigator.onLine === false ? '<span class="muted small grow">Pas d’Internet : la vidéo ne peut pas se charger.</span>' : ''}<button type="button" class="btn primary" data-r="1">Fermer</button></div></div>`;
   document.body.appendChild(d);
   d.addEventListener('click', (e) => { if (e.target === d || (e.target.closest && e.target.closest('[data-r]'))) d.remove(); });
@@ -522,6 +522,20 @@ function nextIndex() {
 const curVid = () => P.q.list[P.idx];
 const fmtLeft = (ms) => { const m = Math.ceil(ms / 60000); return m > 1 ? `Encore ${m} min` : 'Presque fini…'; };
 
+// Cadre 16/9 le plus grand possible, calculé en pixels : sur Safari 12, une hauteur en % dans une colonne flex
+// valait 0 et le lecteur restait invisible.
+function fitFrame() {
+  const st = document.querySelector('.lp-stage'), fr = document.querySelector('.lp-frame');
+  if (!st || !fr) return;
+  const W = st.clientWidth - 20, H = st.clientHeight - 20;
+  let w = W, h = Math.round(W * 9 / 16);
+  if (h > H) { h = H; w = Math.round(H * 16 / 9); }
+  fr.style.width = Math.max(0, w) + 'px'; fr.style.height = Math.max(0, h) + 'px';
+  fr.style.left = Math.round((st.clientWidth - w) / 2) + 'px'; fr.style.top = Math.round((st.clientHeight - h) / 2) + 'px';
+}
+window.addEventListener('resize', () => { if (ctx.route === 'ludo-play') fitFrame(); });
+window.addEventListener('orientationchange', () => { if (ctx.route === 'ludo-play') setTimeout(fitFrame, 300); });
+
 function setShield(on) { const s = document.getElementById('lp-shield'); if (s) s.hidden = !on; }
 function setHint(t) { const h = document.getElementById('lp-hint'); if (h) { h.hidden = !t; h.textContent = t || ''; } }
 function setTitle() {
@@ -541,12 +555,18 @@ function startClock() { if (!P.endAt && P.mins) P.endAt = Date.now() + P.mins * 
 
 // Il faut parfois un toucher sur la vidéo pour démarrer (vieux iPad) : on retire alors le voile et on le dit.
 function waitTap() {
-  clearTimeout(P.tapT);
+  clearTimeout(P.tapT); clearTimeout(P.stuckT);
   P.tapT = setTimeout(() => {
     if (!P || P.playing || P.userPaused) return;
     setShield(false);
     setHint('Touchez la vidéo pour la lancer');
   }, 2500);
+  // Toujours rien après 20 s : on le dit clairement, plutôt qu'un écran vide.
+  P.stuckT = setTimeout(() => {
+    if (!P || P.playing || P.userPaused || P.everPlayed) return;
+    setHint('');
+    showMessage('La vidéo ne démarre pas', `Touchez la vidéo si un bouton de lecture apparaît. Sinon, le lecteur YouTube ne fonctionne peut-être pas sur cette tablette${P.lastErr ? ' (erreur ' + P.lastErr + ')' : ''}.`, true);
+  }, 20000);
 }
 
 function playCurrent() {
@@ -560,8 +580,8 @@ function onState(e) {
   if (!P) return;
   const s = e.data;
   if (s === PS.PLAYING) {
-    P.playing = true; P.errors = 0; P.userPaused = false;
-    clearTimeout(P.tapT); setHint(''); setShield(true); startClock();
+    P.playing = true; P.everPlayed = true; P.errors = 0; P.userPaused = false;
+    clearTimeout(P.tapT); clearTimeout(P.stuckT); setHint(''); hideMessage(); setShield(true); startClock();
   } else if (s === PS.ENDED) {
     P.playing = false;
     nextIndex(); playCurrent();
@@ -570,13 +590,14 @@ function onState(e) {
     if (!P.userPaused) waitTap();
   }
 }
-function onError() {
+function onError(e) {
   if (!P) return;
+  P.lastErr = e && e.data;
   P.errors += 1;
   if (P.errors >= P.q.list.length) {
     setShield(false);
     setHint('');
-    showMessage('Ces vidéos ne peuvent pas être lues ici', 'Leur chaîne interdit peut-être la lecture en dehors de YouTube. Essayez d’autres vidéos.');
+    showMessage('Ces vidéos ne peuvent pas être lues ici', `Leur chaîne interdit peut-être la lecture en dehors de YouTube, ou le lecteur ne fonctionne pas sur cette tablette (erreur ${P.lastErr}).`);
     return;
   }
   nextIndex(); playCurrent();
@@ -587,16 +608,20 @@ function simpleFrame() {
   const box = document.getElementById('lp-yt');
   if (!box) return;
   const list = P.q.list.slice(P.idx).concat(P.q.list.slice(0, P.idx));
-  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${list[0]}?playsinline=1&rel=0&modestbranding=1&autoplay=1&loop=1&playlist=${list.join(',')}" allow="autoplay; encrypted-media" title="Vidéo"></iframe>`;
+  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${list[0]}?playsinline=1&rel=0&modestbranding=1&autoplay=1&loop=1&playlist=${list.join(',')}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Vidéo"></iframe>`;
   startClock();
 }
 
-function showMessage(title, txt) {
+// soft : la vidéo reste touchable (le message est en bas, il ne couvre pas le bouton de lecture).
+function showMessage(title, txt, soft) {
   const m = document.getElementById('lp-msg');
   if (!m) return;
-  m.innerHTML = `<strong>${esc(title)}</strong><span>${esc(txt)}</span><button type="button" class="btn primary" data-act="lp-close">Fermer</button>`;
+  m.innerHTML = `<strong>${esc(title)}</strong><span>${esc(txt)}</span><div class="pair"><button type="button" class="btn primary" data-act="lp-close">Fermer</button>${soft ? '<button type="button" class="btn ghost" data-act="lp-hide">Attendre encore</button>' : ''}</div>`;
+  m.className = 'lp-msg' + (soft ? ' soft' : '');
   m.hidden = false;
 }
+function hideMessage() { const m = document.getElementById('lp-msg'); if (m) m.hidden = true; }
+ctx.actions['lp-hide'] = () => hideMessage();
 
 function fadeOut() {
   if (!P || P.ending) return;
@@ -622,7 +647,7 @@ function finish() {
 }
 function cleanup() {
   if (!P) return;
-  clearInterval(P.timer); clearTimeout(P.tapT); clearTimeout(P.fadeT);
+  clearInterval(P.timer); clearTimeout(P.tapT); clearTimeout(P.fadeT); clearTimeout(P.stuckT); clearTimeout(P.apiT);
   if (P.yt && P.yt.destroy) { try { P.yt.destroy(); } catch (e) { /* ignoré */ } }
   P.yt = null;
   const box = document.getElementById('lp-yt'); if (box) box.innerHTML = '';
@@ -656,23 +681,31 @@ ctx.screens['ludo-play'] = {
     if (!plan || !L().videos.length) { setTimeout(exit, 0); return; }
     P = { q: buildQueue(plan), idx: 0, mins: plan.mins || 0, endAt: 0, errors: 0, playing: false, userPaused: false, yt: null, simple: false };
     P.timer = setInterval(tick, 1000);
+    fitFrame(); setTimeout(fitFrame, 300);
     tick(); setTitle();
     if (navigator.onLine === false) {
       showMessage('Pas d’Internet', 'Les vidéos ont besoin d’Internet. Connectez la tablette au wifi (ou à un partage de connexion), puis relancez.');
       return;
     }
-    setHint('Chargement…');
+    setHint('Chargement du lecteur YouTube…');
     const me = P;
+    waitTap();
     loadYT().then((YT) => {
       if (P !== me) return;
-      setHint('');
+      setHint('Préparation de la vidéo…');
       P.yt = new YT.Player('lp-yt', {
         host: 'https://www.youtube-nocookie.com',
         videoId: curVid(),
         width: '100%', height: '100%',
-        playerVars: { playsinline: 1, autoplay: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1, controls: 1 },
+        // origin : YouTube exige désormais de savoir quel site affiche le lecteur (sinon « erreur 153 »).
+        playerVars: { playsinline: 1, autoplay: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1, controls: 1, origin: location.origin, widget_referrer: location.origin },
         events: {
-          onReady: (e) => { try { e.target.setVolume(100); e.target.playVideo(); } catch (err) { /* ignoré */ } waitTap(); },
+          onReady: (e) => {
+            try { const f = e.target.getIframe && e.target.getIframe(); if (f) { f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); f.setAttribute('playsinline', ''); } } catch (err) { /* ignoré */ }
+            setHint('');
+            try { e.target.setVolume(100); e.target.playVideo(); } catch (err) { /* ignoré */ }
+            waitTap();
+          },
           onStateChange: onState,
           onError,
         },
