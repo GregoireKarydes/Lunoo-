@@ -5,7 +5,7 @@ import { animalSVG, icon, moonSVG, sceneFor } from './animal.js';
 import { parentCorner } from './ui.js';
 import { playable, findItem, playStory, randomItems } from './narrator.js';
 import { renderCard } from './cards.js';
-import { ludoReady } from './ludo.js';
+import { ludoReady, rescueVideos } from './ludo.js';
 import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
@@ -474,6 +474,7 @@ ctx.screens.night = {
     return `<div class="screen night mode-${mode}" data-act="night-touch" aria-label="Nuit">
       ${parentCorner('#000', '#333', 0.25)}
       ${ctx.s.sound.type && ctx.s.sound.type !== 'aucun' ? `<button type="button" class="night-sound" data-act="night-sound" aria-label="Relancer le son de la nuit">${icon(ICONS.music, 26)}</button>` : ''}
+      ${!p.preview && rescueVideos() ? `<button type="button" class="night-video ${ctx.s.sound.type && ctx.s.sound.type !== 'aucun' ? '' : 'alone'}" data-nighthold="video-night" aria-label="Vidéos de secours : gardez le doigt appuyé"><svg class="hold-ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/></svg>${icon(ICONS.tv, 26)}</button>` : ''}
       <div class="night-animal ${op ? 'visible' : ''} ${p.showTouch && !op ? 'touched' : ''}" id="night-animal" style="--lvl:${op}">
         ${animalSVG(sleepAnimal(ctx.s), { size: 300, asleep: true, cls: 'sleep-breath', label: ANIMALS[sleepAnimal(ctx.s)].label + ' endormi' })}
         ${n.showClock !== false ? `<div class="night-clock" id="night-clock">${hhmmNow()}</div>` : ''}

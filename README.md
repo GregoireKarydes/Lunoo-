@@ -245,3 +245,5 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   fondu le son fabriqué dès qu'il l'est ; un son qui n'a pas pu être chargé est réessayé plus tard.
 - **1.30.2** : sur le téléphone du conteur, quand il choisit librement, « Pour s'endormir » et « Pour apprendre »
   sont deux accordéons fermés au départ (ils restent ouverts au retour du studio).
+- **1.30.3** : veilleuse, l'heure en grand (lisible depuis le lit, toujours grise et sans éclat) ; bouton
+  « vidéos de secours » au-dessus du bouton musique quand c'est activé (à garder appuyé, l'anneau se remplit).

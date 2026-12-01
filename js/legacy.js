@@ -18,7 +18,7 @@
   /* ---------- 1. Pointer events ---------- */
   if (!window.PointerEvent && 'ontouchstart' in window) {
     // Éléments marqués « touch-action: none » dans app.css : le doigt peut y bouger sans que ce soit un défilement.
-    var NO_SCROLL = '.parent-corner, .hold-btn, .ds[data-jump], .night-hold, .drag-handle';
+    var NO_SCROLL = '.parent-corner, .hold-btn, .ds[data-jump], .night-hold, .night-video, .drag-handle';
     var SLOP = 10; // px avant de considérer que le doigt fait défiler la page
     var active = {}; // identifiant du doigt -> { target, x0, y0, cancelled, noScroll }
 

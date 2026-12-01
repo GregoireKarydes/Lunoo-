@@ -1371,11 +1371,18 @@ select.input { padding: 0 12px; }
 }
 
 /* Veilleuse : l'heure, toute petite et grise, pour les parents */
-.night-clock { margin-top: 18px; font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: 1px; color: #6E6A7A; font-variant-numeric: tabular-nums; }
+/* Grande, pour être lue de loin depuis le lit, mais grise et sans éclat. */
+.night-clock { margin-top: 10px; font-family: var(--display); font-size: 96px; font-size: max(72px, min(13vw, 132px)); font-size: clamp(72px, 13vw, 132px); line-height: 1; font-weight: 600; letter-spacing: 2px; color: #7C7890; font-variant-numeric: tabular-nums; }
 
 /* Veilleuse : relancer le son de la nuit (un toucher). Très sombre pour ne pas éclairer la chambre. */
 .night-sound { position: absolute; left: 18px; bottom: 18px; z-index: 20; width: 64px; height: 64px; border-radius: 50%; border: 2px solid #1E1E26; background: #08080C; color: #3A3A48; display: flex; align-items: center; justify-content: center; transition: color .4s, border-color .4s; }
 .night-sound.on { color: #8C84D9; border-color: #3A3A60; }
+/* Vidéos de secours : juste au-dessus, à garder appuyé (l'anneau se remplit). */
+.night-video { position: absolute; left: 18px; bottom: 96px; z-index: 20; width: 64px; height: 64px; border-radius: 50%; border: 2px solid #1E1E26; background: #08080C; color: #3A3A48; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.night-video.alone { bottom: 18px; }
+.night-video > * { pointer-events: none; }
+.night-video .hold-ring circle { stroke: #8C84D9; stroke-width: 5; }
+.night-video.holding { color: #8C84D9; border-color: #3A3A60; }
 
 /* Bouton « Étape suivante » (ex. « Je suis debout ! » au réveil) */
 .next-btn { align-self: flex-start; min-height: 80px; border-radius: 28px; border: 3px solid var(--navy); background: #fff; color: var(--navy); padding: 0 26px; display: inline-flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 600; font-size: 24px; box-shadow: 0 6px 0 rgba(31,34,80,.18); }

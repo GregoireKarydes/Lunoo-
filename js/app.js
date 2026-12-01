@@ -55,7 +55,7 @@ document.addEventListener('click', gesture, { capture: true });
 
 // iPad : un appui long sur un bouton ne produit pas de « clic » (Safari n'en envoie qu'après un toucher court).
 // Les enfants restent souvent appuyés (« C'est fait ! ») : à la fin d'un appui long sur place, on déclenche le bouton.
-const NO_LONGTAP = '[data-hold], [data-tourhold], .hold-btn, .night-hold, .ds[data-jump], .drag-handle, input, select, textarea';
+const NO_LONGTAP = '[data-hold], [data-tourhold], .hold-btn, .night-hold, .night-video, .ds[data-jump], .drag-handle, input, select, textarea';
 let longTap = null;
 document.addEventListener('touchstart', (e) => {
   longTap = null;
