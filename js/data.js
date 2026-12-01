@@ -325,10 +325,6 @@ const DONE_TALK = [
   'Tu as bien travaillé. En attendant, joue tranquillement.',
   'Super, {P} ! Maintenant, un peu de temps libre rien que pour toi.',
 ];
-const NEXT_TXT = {
-  reveil: 'se lever', habiller: 's’habiller', manger: 'manger', ecole: 'partir à l’école', creche: 'aller à la crèche', nounou: 'aller chez nounou', jeu: 'jouer', sortie: 'aller dehors',
-  douche: 'la douche', bain: 'le bain', dents: 'se brosser les dents', calme: 'un moment calme', histoire: 'l’histoire', sieste: 'la sieste', dodo: 'dormir',
-};
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 
 /**
@@ -337,7 +333,6 @@ const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
  */
 export function momentTalk(cur, name, next, waiting = false) {
   const sl = typeof cur === 'string' ? { type: cur } : (cur || {});
-  const nx0 = typeof next === 'string' ? { type: next } : next;
   const type = sl.type, info = slotInfo(sl), custom = !!((sl.say || '').trim() || (type === 'perso'));
   const n = name || '';
   const art = (ANIMALS[info.animal] && ANIMALS[info.animal].art) || 'ton ami';
@@ -352,11 +347,7 @@ export function momentTalk(cur, name, next, waiting = false) {
     if (info.animal !== momentAnimal(type) && def) { const f = lines.filter((l) => l.toLowerCase().indexOf(def.label.toLowerCase()) < 0); if (f.length) lines = f; }
     main = fill(pickOne(lines));
   }
-  let nx = '';
-  if (nx0 && !['sieste', 'dodo'].includes(type)) {
-    const ni = slotInfo(nx0);
-    if ((nx0.say || '').trim() || nx0.type === 'perso' || (nx0.label || '').trim()) nx = ` Après : ${ni.label}.`;
-    else if (NEXT_TXT[nx0.type]) nx = ` Après, ce sera l’heure de ${NEXT_TXT[nx0.type]}.`;
-  }
+  // On n'annonce plus le moment suivant : « après, ce sera l'heure de dormir » à 8 h du matin troublait l'enfant.
+  const nx = '';
   return (main + nx).replace(/de le /g, 'du ').replace(/de les /g, 'des ');
 }
