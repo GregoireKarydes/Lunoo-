@@ -18,21 +18,45 @@ function paint(el, p) {
   const rings = el.querySelectorAll('.hold-ring circle');
   for (let i = 0; i < rings.length; i++) rings[i].style.strokeDashoffset = String(214 * (1 - p));
 }
+// Le doigt cache le bouton : on montre aussi l'avancée en grand, au milieu de l'écran (anneau qui se remplit)
+// et en haut (barre), pour savoir qu'il faut garder le doigt appuyé et quand ça va se lancer.
+let big = null;
+function bigShow(p) {
+  if (!big) {
+    big = document.createElement('div');
+    big.className = 'hold-big';
+    big.setAttribute('aria-hidden', 'true');
+    big.innerHTML = '<span class="hb-bar"><i></i></span><svg class="hb-ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52"/></svg><span class="hb-txt">Gardez le doigt appuyé…</span>';
+    document.body.appendChild(big);
+  }
+  big.classList.add('on');
+  big.querySelector('.hb-bar i').style.width = (p * 100).toFixed(1) + '%';
+  big.querySelector('.fg').style.strokeDashoffset = String(327 * (1 - p));
+  big.classList.toggle('done', p >= 1);
+  big.classList.toggle('dark', !!document.querySelector('.screen.night, .screen.soon, .screen.player, .studio'));
+}
+function bigHide() { if (big) big.classList.remove('on', 'done'); }
+
 function loop() {
   raf = 0;
   const now = Date.now();
+  let maxP = -1;
   for (let i = active.length - 1; i >= 0; i--) {
     const a = active[i];
     if (!a.el.isConnected || !a.el.classList.contains('holding')) { paint(a.el, 0); active.splice(i, 1); continue; }
-    paint(a.el, Math.min(1, (now - a.t0) / (a.sec * 1000)));
+    const p = Math.min(1, (now - a.t0) / (a.sec * 1000));
+    paint(a.el, p);
+    if (p > maxP) maxP = p;
   }
+  // Pas pour un appui très court (le grand anneau n'apparaît qu'après 0,2 s).
+  if (maxP >= 0 && active.some((a) => now - a.t0 > 200)) bigShow(maxP); else bigHide();
   if (active.length) raf = requestAnimationFrame(loop);
 }
 function watch(el) {
   const on = el.classList.contains('holding');
   const i = active.findIndex((a) => a.el === el);
   if (on && i < 0) { active.push({ el, t0: Date.now(), sec: seconds(el) }); if (!raf) raf = requestAnimationFrame(loop); }
-  else if (!on && i >= 0) { active.splice(i, 1); paint(el, 0); }
+  else if (!on && i >= 0) { active.splice(i, 1); paint(el, 0); if (!active.length) bigHide(); }
 }
 if (window.MutationObserver) {
   new MutationObserver((list) => {

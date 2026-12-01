@@ -1402,3 +1402,22 @@ select.input { padding: 0 12px; }
 .done-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .done-row span { display: flex; flex-direction: column; font-weight: 800; }
 .done-row small { font-weight: 700; color: var(--muted); font-size: 13px; }
+
+/* Appui long : avancée visible en grand (le doigt cache le bouton) */
+.hold-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 150; pointer-events: none; display: none; }
+.hold-big.on { display: block; }
+.hold-big .hb-bar { position: absolute; left: 0; right: 0; top: 0; height: 8px; background: rgba(31,34,80,.15); }
+.hold-big .hb-bar i { display: block; height: 100%; width: 0; background: var(--moon); }
+.hold-big .hb-ring { position: absolute; left: 50%; top: 50%; width: 180px; height: 180px; margin: -90px 0 0 -90px; -webkit-transform: rotate(-90deg); transform: rotate(-90deg); border-radius: 50%; background: rgba(31,34,80,.55); }
+.hold-big .hb-ring circle { fill: none; stroke-width: 10; }
+.hold-big .hb-ring .bg { stroke: rgba(255,255,255,.18); }
+.hold-big .hb-ring .fg { stroke: var(--moon); stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; }
+.hold-big .hb-txt { position: absolute; left: 0; right: 0; top: 50%; margin-top: 104px; text-align: center; font-weight: 800; font-size: 18px; color: var(--navy); text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+.hold-big.done .hb-txt { visibility: hidden; }
+.hold-big.done .hb-ring .fg { stroke: var(--green); }
+/* La nuit, le soir et au studio : tout reste sombre et discret */
+.hold-big.dark .hb-ring { background: rgba(0,0,0,.6); }
+.hold-big.dark .hb-ring .fg { stroke: #8A7A55; }
+.hold-big.dark .hb-bar { background: rgba(255,255,255,.06); }
+.hold-big.dark .hb-bar i { background: #6E5E3E; }
+.hold-big.dark .hb-txt { color: #6E6A7A; text-shadow: none; }
