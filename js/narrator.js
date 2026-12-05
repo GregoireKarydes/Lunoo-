@@ -4,7 +4,7 @@
 import { audio } from './store.js';
 import { decodeBlob, bufferPlayer, voiceElement } from './voice.js';
 import { BUILTIN_STORIES, LEGACY_STORIES, storyPage, storyMinutes } from './data.js';
-import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames, bedCanUpgrade } from './sound.js';
+import { unlockAudio, startBed, stopBed, duckBed, jingle, outro, storyFx, preloadSounds, storySoundNames, bedCanUpgrade, setStoryVolume } from './sound.js';
 
 // Clé d'une page enregistrée. La version 'v0' garde l'ancien format (voix enregistrées avant les versions).
 export const recKey = (storyId, page, verId = 'v0') => (verId === 'v0' ? `rec:${storyId}:${page}` : `rec:${storyId}:${verId}:${page}`);
@@ -157,6 +157,7 @@ export function bedAt(item, i) {
 export async function playStory(item, settings, cb = {}) {
   // Tout de suite, pendant le toucher qui lance l'histoire : sinon un vieil iPad joue la voix sans ambiance ni bruitages.
   try { unlockAudio(); } catch (e) { /* rien */ }
+  setStoryVolume(settings && settings.storyVol != null ? settings.storyVol : 1);
   let stopped = false, paused = false, current = null, url = null, clearMarks = null, curPage = item.from || 0;
   const ctl = {
     get paused() { return paused; },

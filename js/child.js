@@ -6,7 +6,7 @@ import { parentCorner } from './ui.js';
 import { playable, findItem, playStory, randomItems } from './narrator.js';
 import { renderCard } from './cards.js';
 import { ludoReady, rescueVideos } from './ludo.js';
-import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames, unlockAudio } from './sound.js';
+import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames, unlockAudio, setStoryVolume } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
 
@@ -323,6 +323,7 @@ ctx.screens.player = {
           <button type="button" class="play-btn" data-act="player-toggle" aria-label="Pause" id="play-btn">${icon(ICONS.pause, 46, 'fill="#221A30" stroke="none"')}</button>
           ${next ? `<div class="next-up"><span class="muted-warm">Ensuite</span><strong>${esc(next.title)}</strong><span class="muted-warm small">par ${esc(next.voice)}</span></div>` : ''}
         </div>
+        ${volCtl()}
         <div class="player-skip">
           <button type="button" class="hold-btn" data-holdact="skip">${icon(ICONS.next, 24)}<span>${next ? 'Histoire suivante' : 'Finir l’histoire'}</span><i class="hold-bar"></i></button>
           ${story.learn && !ctx.ritual ? '' : `<button type="button" class="hold-btn" data-holdact="sleep">${icon(ICONS.nuit, 24)}<span>Dormir maintenant</span><i class="hold-bar"></i></button>`}
@@ -345,6 +346,24 @@ ctx.screens.player = {
     startPlayer(el, p, story, chosen);
   },
   unmount() { stopCountdown(); if (player) player.stop(); player = null; curPlay = null; },
+};
+// Volume des histoires : − et +, dix crans (de 10 à 100 %), gardé pour les prochaines fois.
+const volLevel = () => Math.round((ctx.s.storyVol == null ? 1 : ctx.s.storyVol) * 10);
+const volBars = (n) => Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}" style="height:${8 + i * 2.4}px"></i>`).join('');
+function volCtl() {
+  const n = volLevel();
+  return `<div class="vol-ctl" role="group" aria-label="Volume de l’histoire">
+    <button type="button" class="vol-btn" data-act="vol-step" data-v="-1" aria-label="Moins fort">−</button>
+    <span class="vol-mid">${icon(ICONS.sound, 22)}<span class="vol-bars" id="vol-bars" aria-live="polite" aria-label="Volume ${n * 10} %">${volBars(n)}</span></span>
+    <button type="button" class="vol-btn" data-act="vol-step" data-v="1" aria-label="Plus fort">+</button>
+  </div>`;
+}
+ctx.actions['vol-step'] = (b) => {
+  const n = Math.max(1, Math.min(10, volLevel() + Number(b.dataset.v)));
+  ctx.s.storyVol = n / 10; save();
+  setStoryVolume(ctx.s.storyVol);
+  const bars = document.getElementById('vol-bars');
+  if (bars) { bars.innerHTML = volBars(n); bars.setAttribute('aria-label', `Volume ${n * 10} %`); }
 };
 let cdTimer = null;
 function stopCountdown() { if (cdTimer) clearInterval(cdTimer); cdTimer = null; }

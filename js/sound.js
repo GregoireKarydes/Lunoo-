@@ -63,12 +63,32 @@ function noiseBuffer(ac, kind) {
   return buf;
 }
 
+// Volume des histoires (voix, ambiance, bruitages, générique), réglable pendant la lecture.
+// Tout ce qui sonne pendant une histoire passe par ce gain ; le son de la nuit a son propre réglage.
+let storyBus = null, storyVol = 1;
+export function storyOut() {
+  const ac = audioContext();
+  if (!storyBus || storyBus.context !== ac) {
+    storyBus = ac.createGain();
+    storyBus.gain.value = storyVol;
+    storyBus.connect(ac.destination);
+  }
+  return storyBus;
+}
+export function setStoryVolume(v) {
+  storyVol = Math.max(0, Math.min(1, Number(v)));
+  if (isNaN(storyVol)) storyVol = 1;
+  if (storyBus) { try { storyBus.gain.setTargetAtTime(storyVol, storyBus.context.currentTime, 0.05); } catch (e) { storyBus.gain.value = storyVol; } }
+  const el = window.__lunooVoiceEl; if (el) el.volume = storyVol; // lecture de secours (élément audio)
+}
+export const storyVolume = () => storyVol;
+
 // Un canal = un gain maître + la liste de ce qu'il faut arrêter.
-function channel(ac, level, fadeIn = 3) {
+function channel(ac, level, fadeIn = 3, dest) {
   const out = ac.createGain();
   out.gain.setValueAtTime(0, ac.currentTime);
   out.gain.linearRampToValueAtTime(level, ac.currentTime + fadeIn);
-  out.connect(ac.destination);
+  out.connect(dest || ac.destination);
   return { out, nodes: [], alive: true };
 }
 
@@ -415,11 +435,11 @@ export function startBed(type, cap = 40, fadeIn = 3) {
   const ac = audioContext();
   const f = fileBufs['amb-' + type], capF = Math.min(cap, 40) / 40;
   bedLevel = f ? Math.min(0.6, (VOICE_REF * BETWEEN) / f.rms) * capF : Math.min(cap, 40) / 100 * 0.45;
-  bed = channel(ac, bedDucked ? bedLevel * UNDER : bedLevel, fadeIn);
+  bed = channel(ac, bedDucked ? bedLevel * UNDER : bedLevel, fadeIn, storyOut());
   // Creux dans la bande de la parole (inactif entre les pages).
   try {
     const dip = ac.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 1500; dip.Q.value = 0.7; dip.gain.value = bedDucked ? -9 : 0;
-    bed.out.disconnect(); bed.out.connect(dip); dip.connect(ac.destination);
+    bed.out.disconnect(); bed.out.connect(dip); dip.connect(storyOut());
     bed.dip = dip; bed.nodes.push({ stop() {}, disconnect() { try { dip.disconnect(); } catch (e) { /* rien */ } } });
   } catch (e) { /* sans creux */ }
   build(type, ac, bed);
@@ -469,7 +489,7 @@ const FX_LEVEL = 0.55;
 function fxOut(ac, cap) {
   const g = ac.createGain();
   g.gain.value = FX_LEVEL * Math.min(cap || 40, 60) / 60;
-  g.connect(ac.destination);
+  g.connect(storyOut());
   return g;
 }
 const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66, E6: 1318.51 };

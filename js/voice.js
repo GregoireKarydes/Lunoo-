@@ -3,7 +3,7 @@
 // l'histoire passait le générique (son généré) puis restait muette. Web Audio, lui, est débloqué au premier
 // toucher (voir unlockAudio) et joue ensuite tout seul, page après page, même la nuit sans toucher l'écran.
 // Code lu par Safari 12 : pas de ?. ni ??.
-import { audioContext } from './sound.js';
+import { audioContext, storyOut, storyVolume } from './sound.js';
 
 /** Décode une page audio (MP3, AAC, WAV) en AudioBuffer. */
 const readBuf = (blob) => new Promise((resolve, reject) => {
@@ -56,7 +56,7 @@ export function bufferPlayer(buf, onended) {
   const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3000; pres.Q.value = 0.9; pres.gain.value = 3;
   const lim = ac.createDynamicsCompressor();
   lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.12;
-  gain.connect(pres); pres.connect(lim); lim.connect(ac.destination);
+  gain.connect(pres); pres.connect(lim); lim.connect(storyOut());
   let src = null, t0 = 0, off = 0, playing = false, ended = false;
   const stopSrc = () => {
     if (!src) return;
@@ -105,4 +105,4 @@ export function primeVoiceElement() {
     if (p && p.then) p.then(() => { voiceEl.pause(); voiceEl.primed = true; }, () => {}); else voiceEl.primed = true;
   } catch (e) { /* rien */ }
 }
-export function voiceElement() { if (!voiceEl) { voiceEl = new Audio(); voiceEl.setAttribute('playsinline', ''); } return voiceEl; }
+export function voiceElement() { if (!voiceEl) { voiceEl = new Audio(); voiceEl.setAttribute('playsinline', ''); } window.__lunooVoiceEl = voiceEl; voiceEl.volume = storyVolume(); return voiceEl; }

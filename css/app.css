@@ -1598,3 +1598,15 @@ select.input { padding: 0 12px; }
 .cd-skip { margin-top: 10px; }
 .wz-cycle { margin-left: auto; font-size: 14px; font-weight: 800; color: var(--navy); opacity: .7; }
 @media (max-height: 600px) { .cd-num { font-size: 96px; } .cd-say { font-size: 22px; } .cd-animal svg { width: 140px; height: 140px; } }
+/* Volume des histoires (1.32) */
+.vol-ctl { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 2px; color: #CBBFE0; }
+.vol-btn { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(203,191,224,.35); background: rgba(255,255,255,.06); color: #F3E6D8; font-size: 30px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0 0 3px; }
+.vol-btn:active { background: rgba(255,255,255,.16); }
+.vol-mid { display: flex; align-items: flex-end; gap: 10px; }
+.vol-bars { display: flex; align-items: flex-end; gap: 4px; height: 32px; }
+.vol-bars i { display: block; width: 7px; border-radius: 3px; background: rgba(203,191,224,.22); }
+.vol-bars i.on { background: #F5C451; }
+.player.day .vol-ctl { color: var(--ink); }
+.player.day .vol-btn { color: var(--ink); border-color: rgba(31,34,80,.25); background: rgba(31,34,80,.05); }
+.player.day .vol-bars i { background: rgba(31,34,80,.15); }
+@media (orientation: landscape) and (min-width: 900px) { .vol-ctl { justify-content: flex-start; } }

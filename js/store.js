@@ -94,6 +94,8 @@ export function defaultSettings() {
     rescue: { stories: false, videos: false },
     // Compte à rebours avant la première histoire du coucher (secondes, 0 = sans) : le temps de s'allonger.
     countdown: 20,
+    // Volume des histoires (0 à 1), réglé depuis le lecteur.
+    storyVol: 1,
     // Ludothèque : vidéos YouTube choisies par les parents. videos : [ { id, vid, title, from, date } ].
     // launch : derniers choix au lancement, le jour (day) et la nuit (night). mins = 0 : jusqu'à ce qu'un parent arrête.
     ludo: { on: false, videos: [], launch: { day: { mode: 'random', ids: [], mins: 20 }, night: { mode: 'random', ids: [], mins: 0 } } },

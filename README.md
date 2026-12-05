@@ -253,3 +253,8 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
 - Avant la première histoire du coucher (soir, sieste, secours de la nuit) : « Installe-toi bien dans ton lit…
   l'histoire arrive », l'animal de la nuit et un grand chiffre qui descend (20 s par défaut). Les grands peuvent
   « Commencer maintenant » (à garder appuyé). Réglage dans le récapitulatif du lancement : sans, 10 s, 20 s, 30 s, 1 min.
+
+## Version 1.32 — Volume des histoires
+
+- Dans le lecteur d'histoire : − et + avec dix crans (10 à 100 %). Le réglage agit sur la voix, l'ambiance, les
+  bruitages et le générique ensemble (le son de la nuit garde son propre réglage), et il est gardé pour les fois suivantes.
