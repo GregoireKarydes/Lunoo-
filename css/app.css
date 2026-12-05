@@ -1587,3 +1587,14 @@ select.input { padding: 0 12px; }
 .rv-chev { flex: none; align-self: center; transition: transform .2s; }
 .rv-acc[open] .rv-chev { transform: rotate(180deg); }
 .rv-acc[open] > summary { margin-bottom: 4px; }
+/* Compte à rebours avant l'histoire (1.31) */
+.cd-wrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 30; background: #120E1E; color: #E9DDF6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; transition: opacity .7s; }
+.cd-wrap.out { opacity: 0; pointer-events: none; }
+.cd-say { font-family: var(--display); font-size: 28px; line-height: 1.3; margin: 0; color: #CBBFE0; }
+.cd-num { font-family: var(--display); font-size: 150px; line-height: 1; font-weight: 600; color: #F5C451; font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(245,196,81,.25); }
+.cd-num.tick { -webkit-animation: cdTick .6s ease-out; animation: cdTick .6s ease-out; }
+@-webkit-keyframes cdTick { from { -webkit-transform: scale(1.18); opacity: .6; } to { -webkit-transform: scale(1); opacity: 1; } }
+@keyframes cdTick { from { transform: scale(1.18); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+.cd-skip { margin-top: 10px; }
+.wz-cycle { margin-left: auto; font-size: 14px; font-weight: 800; color: var(--navy); opacity: .7; }
+@media (max-height: 600px) { .cd-num { font-size: 96px; } .cd-say { font-size: 22px; } .cd-animal svg { width: 140px; height: 140px; } }

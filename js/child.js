@@ -6,7 +6,7 @@ import { parentCorner } from './ui.js';
 import { playable, findItem, playStory, randomItems } from './narrator.js';
 import { renderCard } from './cards.js';
 import { ludoReady, rescueVideos } from './ludo.js';
-import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames } from './sound.js';
+import { stopAmbience, startAmbience, startBed, stopBed, bedPlaying, setBedMuted, chime, preloadSounds, storySoundNames, unlockAudio } from './sound.js';
 import { currentSlot, setOverride } from './clock.js';
 import { canDo, canNext, nextLabel, buttonLabel, doneToday, dayKey, speak } from './rewards.js';
 
@@ -295,7 +295,7 @@ ctx.actions['pick-back'] = () => {
 ctx.actions['pick-go'] = () => {
   const ids = pickState.sel.slice();
   pickState = { sel: [], tab: 'toutes' };
-  if (ctx.ritual) ctx.ritual.chosen = ids; else ctx.free = { chosen: ids };
+  if (ctx.ritual) ctx.ritual.chosen = ids; else ctx.free = { chosen: ids, rescue: !!(ctx.free && ctx.free.rescue) };
   go('player', { i: 0 });
 };
 
@@ -336,6 +336,41 @@ ctx.screens.player = {
     const story = findItem(ctx.s, chosen[p.i]);
     curPlay = { story, i: p.i, chosen };
     if (!story) { if (ctx.ritual) nextStep(); else go('home'); return; }
+    // Avant la première histoire du coucher : un compte à rebours, le temps de s'allonger dans le lit.
+    const cd = Number(ctx.s.countdown) || 0;
+    if (p.i === 0 && !p.counted && cd > 0 && (ctx.ritual || (ctx.free && ctx.free.rescue)) && !story.learn) {
+      try { unlockAudio(); } catch (e) { /* rien */ }
+      return countdown(el, cd, () => { if (curPlay && curPlay.story === story) startPlayer(el, p, story, chosen); });
+    }
+    startPlayer(el, p, story, chosen);
+  },
+  unmount() { stopCountdown(); if (player) player.stop(); player = null; curPlay = null; },
+};
+let cdTimer = null;
+function stopCountdown() { if (cdTimer) clearInterval(cdTimer); cdTimer = null; }
+// Écran du compte à rebours : l'animal de la nuit, « Installe-toi bien dans ton lit », un grand chiffre qui descend.
+function countdown(el, secs, done) {
+  const box = document.createElement('div');
+  box.className = 'cd-wrap';
+  box.innerHTML = `<div class="cd-animal">${animalSVG(sleepAnimal(ctx.s), { size: 220, cls: 'breathe' })}</div>
+    <p class="cd-say">Installe-toi bien dans ton lit, ${esc(ctx.s.child.name || '')}…<br>l’histoire arrive.</p>
+    <div class="cd-num" id="cd-num">${secs}</div>
+    <button type="button" class="hold-btn cd-skip" data-holdact="cd-now">${icon(ICONS.play, 22)}<span>Commencer maintenant</span><i class="hold-bar"></i></button>`;
+  el.querySelector('.player').appendChild(box);
+  speak(`Installe-toi bien dans ton lit. L’histoire arrive.`);
+  let left = secs;
+  const finish = () => { stopCountdown(); cdNow = null; box.classList.add('out'); setTimeout(() => box.remove(), 700); done(); };
+  cdNow = finish;
+  stopCountdown();
+  cdTimer = setInterval(() => {
+    left -= 1;
+    const n = box.querySelector('#cd-num');
+    if (n) { n.textContent = Math.max(0, left); n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
+    if (left <= 0) finish();
+  }, 1000);
+}
+let cdNow = null;
+function startPlayer(el, p, story, chosen) {
     const prog = el.querySelector('#prog');
     let base = 0, span = 1;
     playStory(story, ctx.s, {
@@ -354,9 +389,7 @@ ctx.screens.player = {
     const nx = findItem(ctx.s, chosen[p.i + 1]);
     if (nx) setTimeout(() => { if (curPlay && curPlay.story === story) preloadSounds(storySoundNames(nx), 60000); }, 12000);
     if (ctx.ritual) el.querySelector('.player').classList.add('fading');
-  },
-  unmount() { if (player) player.stop(); player = null; curPlay = null; },
-};
+}
 // Après une histoire (finie ou passée) : la suivante, sinon la suite du rituel (la nuit), sinon l'accueil.
 function afterStory(i, chosen) {
   // Sans limite (secours de la nuit) : on ajoute d'autres histoires au hasard, sans répéter la dernière.
@@ -405,7 +438,7 @@ document.addEventListener('pointerdown', (e) => {
   holdB = b;
   try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
   b.classList.add('holding');
-  holdT = setTimeout(() => { const act = b.dataset.holdact; stopHold(); if (act === 'skip') skipStory(); else sleepNow(); }, 1500);
+  holdT = setTimeout(() => { const act = b.dataset.holdact; stopHold(); if (act === 'cd-now') { if (cdNow) cdNow(); } else if (act === 'skip') skipStory(); else sleepNow(); }, 1500);
 });
 // On n'annule que si le doigt se lève ou quitte vraiment le bouton (pas en passant sur l'icône ou le texte à l'intérieur).
 document.addEventListener('pointerup', () => { if (holdB) stopHold(); }, true);

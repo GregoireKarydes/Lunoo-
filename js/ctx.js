@@ -164,7 +164,7 @@ function startStories(kind, plan) {
   if (plan.mode === 'random') ids = randomItems(ctx.s, endless ? 3 : plan.count, pool);
   else { const known = new Set(items.map((x) => x.key)); ids = (plan.ids || []).filter((k) => known.has(k)); }
   if (!ids.length) return done();
-  if (free) ctx.free = { chosen: ids, endless, pool }; else ctx.ritual.chosen = ids;
+  if (free) ctx.free = { chosen: ids, endless, pool, rescue: kind === 'rescue' }; else ctx.ritual.chosen = ids;
   go('player', { i: 0 });
 }
 
@@ -185,7 +185,7 @@ export async function launchNight(type, plan) {
 export function launchStories(plan, kind = 'free') {
   setBedMuted(false);
   ctx.ritual = null;
-  ctx.free = { chosen: [] };
+  ctx.free = { chosen: [], rescue: kind === 'rescue' };
   if (ctx.night) stopAmbience(true); // secours de la nuit : le son de la nuit reprendra après
   startStories(['learn', 'rescue'].includes(kind) ? kind : 'free', plan);
 }

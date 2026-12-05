@@ -17,6 +17,9 @@ let el = null;  // fenêtre affichée
 
 const name = () => esc(ctx.s.child.name || 'l’enfant');
 const dodo = () => (W.type === 'sieste' ? 'la sieste' : 'la nuit');
+// Compte à rebours avant la première histoire (le temps de s'allonger) : un toucher passe à la valeur suivante.
+const CD_STEPS = [0, 10, 20, 30, 60];
+const cdTxt = () => { const v = Number(ctx.s.countdown) || 0; return v ? `Compte à rebours de ${v >= 60 ? '1 min' : v + ' s'} avant l’histoire, pour s’allonger` : 'Pas de compte à rebours avant l’histoire'; };
 const isFree = () => W.type === 'free' || W.type === 'learn' || W.type === 'rescue';
 // Secours de la nuit : « au hasard » peut aussi être sans limite (jusqu'à ce qu'un parent arrête).
 const infOk = () => W.mode === 'child' || W.type === 'rescue';
@@ -228,6 +231,7 @@ function body() {
         sub: 'Touchez une ligne pour la changer.',
         html: `<div class="wz-recap">
           <button type="button" class="wz-line" data-w="edit" data-v="stories">${icon(ICONS.histoire, 26)}<span>${storiesTxt()}</span>${icon(ICONS.next, 20)}</button>
+          ${['soir', 'sieste', 'rescue'].includes(W.type) && W.mode !== 'none' ? `<button type="button" class="wz-line" data-w="cd-cycle">${icon(ICONS.clock, 26)}<span>${cdTxt()}</span><span class="wz-cycle">Changer</span></button>` : ''}
           ${isFree() ? '' : `<button type="button" class="wz-line" data-w="edit" data-v="sound">${icon(ICONS.sound, 26)}<span>${soundTxt()}</span>${icon(ICONS.next, 20)}</button>
           <button type="button" class="wz-line" data-w="edit" data-v="light">${icon(ICONS.nuit, 26)}<span>${lightTxt()}</span>${icon(ICONS.next, 20)}</button>
           <div class="wz-line static">${icon(ICONS.sun, 26)}<span>${wake}</span></div>`}
@@ -325,5 +329,6 @@ function onClick(e) {
     case 'dur': s.sound.dur = Number(v); save(); return after('light');
     case 'light': s.night.mode = v; save(); W.edit = false; return to('recap');
     case 'go': return launchNow();
+    case 'cd-cycle': { const i = CD_STEPS.indexOf(Number(s.countdown) || 0); s.countdown = CD_STEPS[(i + 1) % CD_STEPS.length]; save(); return draw(); }
   }
 }

@@ -247,3 +247,9 @@ Polices : Fredoka et Nunito, licence SIL Open Font License (voir `fonts/`).
   sont deux accordéons fermés au départ (ils restent ouverts au retour du studio).
 - **1.30.3** : veilleuse, l'heure en grand (lisible depuis le lit, toujours grise et sans éclat) ; bouton
   « vidéos de secours » au-dessus du bouton musique quand c'est activé (à garder appuyé, l'anneau se remplit).
+
+## Version 1.31 — Compte à rebours avant l'histoire
+
+- Avant la première histoire du coucher (soir, sieste, secours de la nuit) : « Installe-toi bien dans ton lit…
+  l'histoire arrive », l'animal de la nuit et un grand chiffre qui descend (20 s par défaut). Les grands peuvent
+  « Commencer maintenant » (à garder appuyé). Réglage dans le récapitulatif du lancement : sans, 10 s, 20 s, 30 s, 1 min.
